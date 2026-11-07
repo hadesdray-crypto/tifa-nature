@@ -38,7 +38,10 @@ module.exports = async function ({ L, browser, base }) {
       if (pl.toxique && pl.toxique.chatChien && eat && !/pas pour les animaux/i.test(r.animaux)) out.bad.push(pl.id + ' toxique animaux sans mention');
       if (r.statut === 'dangereux' && !/jamais|pas/i.test(r.avertissement)) out.bad.push(pl.id + ' avertissement faible');
       if (emo.test(JSON.stringify(r))) out.emoji.push(pl.id);
-      if (/https?:|www\.|@/.test(JSON.stringify(r))) out.bad.push(pl.id + ' lien ou adresse dans les données');
+      // Les adresses des sources officielles (champ sourcesComestible, ajouté en novembre 2026) sont permises ; rien d'autre.
+      var sansSources = Object.assign({}, r); delete sansSources.sourcesComestible;
+      if (/https?:|www\.|@/.test(JSON.stringify(sansSources))) out.bad.push(pl.id + ' lien ou adresse dans les données');
+      if (r.sourcesComestible && !r.sourcesComestible.every(function (x) { return x && x.titre && /^https:\/\/[a-z0-9.-]+\.[a-z]{2,}\//.test(x.url) && !/@/.test(x.url); })) out.bad.push(pl.id + ' source mal formée');
     });
     const must = { 'laurier-rose': 'dangereux', narcisse: 'dangereux', hortensia: 'dangereux', capucine: 'comestible', souci: 'partiellement', rhubarbe: 'partiellement', tomate: 'partiellement', 'pomme-de-terre': 'partiellement' };
     Object.keys(must).forEach((k) => { if (T.D.comestibles[k].statut !== must[k]) out.bad.push(k + ' devrait être ' + must[k]); });
