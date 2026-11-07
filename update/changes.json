@@ -1,5 +1,7 @@
-{ "changes": [
- "Nouveau : un petit bouton « ? » en haut à droite de chaque page. Il permet de signaler un problème ou une information fausse, en indiquant automatiquement la page où vous êtes.",
- "Le signalement se prépare dans votre application de mail, ou se copie. Vous retrouvez vos signalements dans Plus, « Mes signalements ».",
- "Dossier « Mon jardin » et « Engrais et astuces maison » : voir la mise à jour précédente."
-] }
+{
+ "changes": [
+  "Vérification du contenu : 13 plantes comestibles ont maintenant leurs sources (pensée, primevère, bleuet, souci, rosiers, lavande, camomille romaine, dahlia, bégonia, asperge, figuier, pommier colonnaire).",
+  "Des précautions ont été ajoutées sur certaines plantes (par exemple dahlia et bégonia, à consommer avec prudence). Rien n'a été retiré.",
+  "Bouton « ? » pour signaler un souci : voir la mise à jour précédente."
+ ]
+}
