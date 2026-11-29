@@ -124,7 +124,7 @@
     if (!draft.texte.trim()) { T.toast('Écrivez d\'abord quelques mots sur le problème.', 3200); var e = document.getElementById('sg-texte'); if (e) e.focus(); return false; }
     var s = st(), r = { id: T.uid ? T.uid() : String(Date.now()), t: Date.now(), path: pg.path, titre: pg.title, type: draft.type, texte: draft.texte.trim(), correction: draft.type === 'fausse' ? draft.correction.trim() : '', status: 'attente' };
     if (draft.tech) { r.tech = S.tech(); r.erreurs = s.erreursAuto.slice(-5); }
-    m.setBody('<div class="notice"><b>Envoi en cours…</b></div>'); m.setButtons([]);
+    m.setBody('<div class="spin-row">' + T.spin() + '</div>'); m.setButtons([]);
     S.send(r).then(function (res) {
       r.status = res.via === 'service' ? 'envoye' : (res.via === 'aucun' ? 'attente' : 'prepare'); r.via = res.via;
       s.signalements.unshift(r); if (s.signalements.length > 50) s.signalements.length = 50; save();

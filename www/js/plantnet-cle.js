@@ -48,7 +48,7 @@
     h += '<div class="card"><h3>Étape possible 2 : la clé</h3>' + link('https://my.plantnet.org/settings/api-key', 'Voir la page de la clé') + '<p class="muted small">Une fois connecté, cette page permet de générer (« Generate ») puis de copier la clé : une longue suite de lettres et de chiffres.</p></div>';
     h += '<div class="card"><h3>Étape possible 3 : l\'ajouter ici</h3><label class="lbl" for="pn-key">Ma clé</label><input id="pn-key" class="input" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="140" placeholder="Collez la clé ici" value="' + T.esc(ST.val) + '" data-pnkey="1">' +
       '<div class="row"><button class="btn grow" data-act="pnpaste">Coller</button><button class="btn primary grow" data-act="pncheck"' + (ST.busy ? ' disabled' : '') + '>Valider ma clé</button></div>';
-    if (ST.busy) h += '<div class="notice"><b>Vérification en cours…</b></div>';
+    if (ST.busy) h += '<div class="spin-row">' + T.spin() + '</div>';
     if (ST.msg) h += '<div class="notice ' + (ST.kind || '') + '" role="status">' + T.esc(ST.msg) + '</div>';
     h += '</div><p class="muted small">Pl@ntNet est un service indépendant de Tifa Nature : son usage relève de ses propres conditions.</p>';
     return h;

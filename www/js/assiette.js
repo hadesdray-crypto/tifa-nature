@@ -286,6 +286,6 @@
   T.route(/^\/assiette$/, 'plus', function () {
     var h;
     try { h = pageHtml(); } catch (e) { h = '<div class="notice warn">Cette page n\'a pas pu s\'afficher. Revenez en arrière et réessayez.</div>'; }
-    return { title: 'Plantes comestibles du jardin', html: h };
+    return { title: 'Plantes comestibles', html: h };
   });
 })();

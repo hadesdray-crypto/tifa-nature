@@ -172,7 +172,7 @@
     var modal;
     function failed(msg) { modal.setBody('<div class="notice bad">' + T.esc(msg) + '</div><p>Les fichiers déjà reçus sont conservés : en appuyant sur « Reprendre », le téléchargement continue là où il s\'était arrêté.</p>'); modal.setButtons([{ label: 'Plus tard' }, { label: 'Reprendre', primary: true, onClick: start }]); }
     function start() {
-      modal.setBody('<p><b>Téléchargement en cours…</b></p><div class="bar"><div id="up-bar" style="width:0%"></div></div><p id="up-txt" class="muted">0 %</p>');
+      modal.setBody('<div class="spin-row">' + T.spin() + '</div>');
       modal.setButtons([{ label: 'Patientez…', close: false, onClick: function () { return false; } }]);
       U.run(m, function (pct, n, tot) { var b = document.getElementById('up-bar'), t = document.getElementById('up-txt'); if (b) b.style.width = pct + ' %'.replace(' %', '%'); if (t) t.textContent = pct + ' % (' + n + ' / ' + tot + ' fichiers)'; })
         .then(function () { modal.setBody('<div class="notice ok"><b>Mise à jour installée.</b> L\'application redémarre…</div>'); }, function (e) {
@@ -189,11 +189,12 @@
   };
 
   /* ---------- Écran « Mises à jour » ---------- */
-  var MSG = { idle: '', non_configure: 'Les mises à jour ne sont pas encore configurées dans cette version.', hors_ligne: 'Pas de connexion internet. Réessayez quand vous êtes en ligne.', verification: 'Recherche en cours…', a_jour: 'Votre application est à jour.', erreur: '', native_requis: 'Cette mise à jour demande une version plus récente de l\'application. Contactez le vendeur.', disponible: 'Une mise à jour est disponible.' };
+  var MSG = { idle: '', non_configure: 'Les mises à jour ne sont pas encore configurées dans cette version.', hors_ligne: 'Pas de connexion internet. Réessayez quand vous êtes en ligne.', verification: '', a_jour: 'Votre application est à jour.', erreur: '', native_requis: 'Cette mise à jour demande une version plus récente de l\'application. Contactez le vendeur.', disponible: 'Une mise à jour est disponible.' };
   T.route(/^\/maj$/, 'plus', function () {
     var o = ota(), h = '<div class="card"><h2>Mises à jour</h2><dl class="kv"><dt>Version</dt><dd>' + T.esc(T.cfg.VERSION_WEB) + '</dd><dt>Dernière recherche</dt><dd>' + (T.store.s.lastCheck ? new Date(T.store.s.lastCheck).toLocaleString('fr-FR') : 'jamais') + '</dd></dl>';
     var msg = U.status === 'erreur' ? U.error : (MSG[U.status] || '');
     if (msg) h += '<div class="notice ' + (U.status === 'a_jour' ? 'ok' : (U.status === 'erreur' || U.status === 'hors_ligne' ? 'warn' : '')) + '">' + T.esc(msg) + '</div>';
+    if (U.status === 'verification') h += '<div class="spin-row">' + T.spin() + '</div>';
     h += '<button class="btn primary block" data-act="majcheck">Rechercher une mise à jour</button>';
     if (U.status === 'disponible' && U.manifest) h += '<button class="btn block" style="margin-top:.6rem" data-act="majshow">Voir la mise à jour (version ' + T.esc(U.manifest.version || U.manifest.versionCode) + ')</button>';
     h += '<p class="small muted" style="margin-top:.8rem">Les mises à jour se font directement ici, sans réinstaller l\'application. Vos pots et réglages sont conservés.</p></div>';

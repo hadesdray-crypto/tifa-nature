@@ -162,7 +162,7 @@ module.exports = async function ({ L, browser, base }) {
   const ask = async (p, name) => {
     await p.$eval('#meteo-q', (e, v) => { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }, name);
     await p.click('[data-act="meteogo"]');
-    await p.waitForFunction('!document.querySelector(".notice[role=status]") || document.body.innerText.indexOf("Chargement en cours") < 0', { timeout: 6000 }).catch(() => {});
+    await p.waitForFunction('!document.querySelector(".spin")', { timeout: 6000 }).catch(() => {});
     await sleep(120);
     return p.$eval('#view', (e) => e.innerText.replace(/\s+/g, ' '));
   };

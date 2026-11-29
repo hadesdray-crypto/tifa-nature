@@ -28,6 +28,7 @@
 
   /* ===================== FLEURS ET AROMATES CONFIRMÉES ===================== */
   ok('capucine', {
+    sourcesComestible: [{ titre: 'RHS — Capucines annuelles (page en anglais)', url: 'https://www.rhs.org.uk/plants/nasturtiums/annual-nasturtiums/how-to-grow-annual-nasturtiums' }, { titre: 'NC State Extension — Tropaeolum (page en anglais)', url: 'https://plants.ces.ncsu.edu/plants/tropaeolum/' }, { titre: 'Humanité et Biodiversité — La capucine', url: 'https://www.humanite-biodiversite.fr/articles/76308-la-capucine-tropaeolum-majus' }],
     parties: [pt('fleur', 'Les fleurs', 'Entières, crues, dans une salade ou sur un plat.', 'Pendant la floraison'), pt('feuille', 'Les feuilles', 'Crues, hachées finement dans une salade ou un pesto.', 'Toute la belle saison'), pt('fruit', 'Les boutons', 'Au vinaigre, comme des câpres.', 'Avant l\'ouverture de la fleur')],
     saveur: 'Poivrée, un peu piquante, proche du cresson. Les feuilles sont plus douces.',
     usages: ['Salade colorée', 'Pesto de feuilles', 'Câpres de capucine', 'Beurre ou fromage frais aux fleurs'],
@@ -370,7 +371,7 @@
     'laurier-rose': 'TRÈS TOXIQUE, même en petite quantité : feuilles, fleurs, tiges, sève et fumée du bois. Ne le mangez JAMAIS. Ne l\'utilisez ni en infusion ni en brochette. Il ressemble au laurier-sauce de la cuisine : ne les confondez pas.',
     'narcisse': 'TRÈS TOXIQUE, surtout les bulbes. Ne mangez JAMAIS un narcisse ni sa fleur. Ne confondez pas le bulbe avec un oignon.',
     'tulipe': 'Toxique, surtout le bulbe. Ne mangez JAMAIS un bulbe de tulipe : on peut le confondre avec un oignon.',
-    'hortensia': 'Toxique : feuilles, fleurs et boutons. Ne le mangez JAMAIS et ne le fumez pas.',
+    'hortensia': 'Toxique : feuilles, fleurs et boutons. Ne le mangez JAMAIS et ne le fumez pas. La toxicité est jugée faible par les sources (surtout nausées, vomissements, diarrhée, peau irritée), mais aucune partie ne se mange : détail et sources dans la fiche « Toxicité ».',
     'buis': 'Toxique : feuilles et tiges. Ne le mangez JAMAIS.',
     'rhododendron': 'Toxique, surtout les feuilles. Ne le mangez JAMAIS, et ne consommez pas le miel fait par des abeilles à partir de ses fleurs.',
     'clematite': 'Toxique : la sève irrite la bouche. Ne la mangez JAMAIS.',

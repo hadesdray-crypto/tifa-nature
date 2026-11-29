@@ -94,7 +94,12 @@
     var s = T.set();
     ov = ov || {};
     if (!s.voiceOn) { T.toast('La lecture à voix haute est coupée dans Réglages.'); return Promise.resolve(false); }
-    if (!V.available()) { T.toast('Aucune voix sur ce téléphone. Installez « Synthèse vocale Google » dans les réglages Android.', 4200); return Promise.resolve(false); }
+    if (!V.available()) {
+      /* message une seule fois, discret, en haut : il ne masque aucun bouton */
+      var fl = T.store.s.flags || (T.store.s.flags = {});
+      if (!fl.noVoiceToast) { fl.noVoiceToast = true; T.store.save(); T.toast('Pas de voix sur ce téléphone. Voir « Synthèse vocale Google », dans Plus puis Réglages.', 3200, true); }
+      return Promise.resolve(false);
+    }
     V.stop();
     var my = V.token, v = ov.id != null ? (V.voices.filter(function (x) { return x.id === ov.id; })[0] || V.chosen()) : V.chosen(), rate = ov.rate || s.rate || 0.95, pitch = ov.pitch || s.pitch || 1, parts = V.chunks(text), i = 0;
     var useBrowser = V.engine === 'browser';

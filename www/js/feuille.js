@@ -98,12 +98,13 @@
   /* ---------- Éléments ---------- */
   var el = null, svg = null, bub = null, menu = null, back = null, pill = null, badge = null, pillBadge = null;
   var pos = null, cur = 'doux', moodT = 0, bubT = 0, talkT = 0, talkTok = 0, blinkT = 0, lastTap = 0, down = null, away = false, typing = false, tourOn = false, hlEl = null, lastPath = '', ready = false, noVoiceWarned = false;
-  var narrAt = {}, checkT = 0, pending = 0, openedAt = 0;
+  var tourT = 0, dodgeT = 0, glideT = 0, viewSig = '', narrAt = {}, checkT = 0, pending = 0, openedAt = 0;
 
   function area() {
     var W = window.innerWidth, H = window.innerHeight, tb = document.getElementById('topbar'), tabs = document.getElementById('tabs');
     var t = tb ? tb.getBoundingClientRect().bottom : 0, b = tabs ? tabs.getBoundingClientRect().top : H;
-    var mm = document.getElementById('musique-mini'); if (mm && !mm.hidden) { var mt = mm.getBoundingClientRect().top; if (mt > t + 60 && mt < b) b = mt; }
+    var mm = document.getElementById('musique-mini'); if (bub && !bub.hidden && bub.parentNode) { var bt = bub.getBoundingClientRect().top; if (bt > t + 60 && bt < b) b = bt; }
+    if (mm && !mm.hidden) { var mt = mm.getBoundingClientRect().top; if (mt > t + 60 && mt < b) b = mt; }
     if (!(b > t + 60)) { t = 0; b = H; }
     return { t: t + 4, b: b - 4, l: 4, r: W - 4, W: W, H: H };
   }
@@ -120,12 +121,56 @@
     el.style.width = w + 'px'; el.style.height = h + 'px';
     el.style.transform = 'translate3d(' + Math.round(pos.x - w / 2) + 'px,' + Math.round(pos.y - h / 2) + 'px,0)';
     if (bub && !bub.hidden) placeBub();
-    placePill();
+    placePill(); reserve();
+  }
+  /* Marge basse réservée : en bas de chaque page, le contenu s'arrête au-dessus de la place de Feuille (ou du bouton qui la rappelle). */
+  function reserve() {
+    try { document.documentElement.style.setProperty('--fe-pad', (isOn() ? hgt() + 26 : 62) + 'px'); } catch (e) {}
+  }
+  function home() { var p = cfg().pos; return p ? { x: p.x * window.innerWidth, y: p.y * window.innerHeight } : defPos(); }
+  function contentRects() {
+    var v = document.getElementById('view'), out = [], i, n, r, vr; if (!v) return out;
+    vr = v.getBoundingClientRect();
+    var list = v.querySelectorAll('a,button,input,select,textarea,summary,label,h1,h2,h3,h4,p,li,dt,dd,img,.chip');
+    for (i = 0; i < list.length; i++) {
+      n = list[i]; var dt = n.closest ? n.closest('details') : null;
+      if (dt && !dt.open && n.tagName !== 'SUMMARY') continue;   /* contenu replié : invisible */
+      r = n.getBoundingClientRect();
+      if (r.width < 4 || r.height < 4 || r.bottom < vr.top || r.top > vr.bottom) continue;
+      out.push({ l: r.left, r: r.right, t: Math.max(r.top, vr.top), b: Math.min(r.bottom, vr.bottom) });
+    }
+    return out;
+  }
+  function overlapAt(x, y, rects) {
+    var w = sz(), h = hgt(), l = x - w / 2, r = x + w / 2, t = y - h / 2, b = y + h / 2, tot = 0, i, q, ox, oy;
+    for (i = 0; i < rects.length; i++) {
+      q = rects[i]; ox = Math.min(r, q.r) - Math.max(l, q.l); oy = Math.min(b, q.b) - Math.max(t, q.t);
+      if (ox > 0 && oy > 0) tot += ox * oy;
+    }
+    return tot;
+  }
+  /* Feuille se pousse sur une place libre quand elle gênerait un texte ou un bouton ; elle revient chez elle dès que la place est libre. */
+  function dodge() {
+    clearTimeout(dodgeT);
+    if (!el || !pos || down || menu || away || !isOn()) return;
+    var a = area(), w = sz(), h = hgt(), hm = home(), rects = contentRects(), best = null, bs = Infinity, xs, ys, x, y, sc, cand = [hm];
+    var minX = a.l + w / 2, maxX = a.r - w / 2, minY = a.t + h / 2, maxY = a.b - h / 2;
+    hm.x = Math.max(minX, Math.min(maxX, hm.x)); hm.y = Math.max(minY, Math.min(maxY, hm.y));
+    if (overlapAt(hm.x, hm.y, rects) > 0) {
+      xs = [maxX, minX, (minX + maxX) / 2];
+      for (y = maxY; y >= minY; y -= 24) xs.forEach(function (xx) { cand.push({ x: xx, y: y }); });
+    }
+    cand.forEach(function (c) { sc = overlapAt(c.x, c.y, rects) + 1.5 * Math.hypot(c.x - hm.x, c.y - hm.y); if (sc < bs) { bs = sc; best = c; } });
+    if (best && (Math.abs(best.x - pos.x) > 2 || Math.abs(best.y - pos.y) > 2) && overlapAt(best.x, best.y, rects) < overlapAt(pos.x, pos.y, rects) + (best === cand[0] ? 1 : 0)) {
+      el.classList.add('fe-glide'); clearTimeout(glideT); glideT = setTimeout(function () { if (el) el.classList.remove('fe-glide'); }, 450);
+      pos.x = best.x; pos.y = best.y; place();
+    }
+    return { home: hm, best: best, ovHome: overlapAt(hm.x, hm.y, rects), ovBest: best ? overlapAt(best.x, best.y, rects) : null, n: rects.length, area: a };
   }
   function defPos() { var a = area(); return { x: a.r - sz() / 2 - 8, y: a.b - hgt() / 2 - 6 }; }
   function loadPos() {
     var p = cfg().pos;
-    pos = p ? { x: p.x * window.innerWidth, y: p.y * window.innerHeight } : defPos(); clamp();
+    pos = home(); clamp();
   }
   function savePos() { if (!pos) return; cfg().pos = { x: +(pos.x / window.innerWidth).toFixed(4), y: +(pos.y / window.innerHeight).toFixed(4) }; save(); }
   function placePill() {
@@ -174,7 +219,7 @@
   function speak(text, force) {
     if (!canSpeak(force)) return false;
     try {
-      if (!sf(function () { return T.voice.available(); }, true)) { if (noVoiceWarned) return false; noVoiceWarned = true; }
+      if (!sf(function () { return T.voice.available(); }, true)) return false;   /* aucune voix : Feuille écrit seulement, sans message */
       var ov = {}; if (cfg().genre === 'm' && !T.set().pitch) ov.pitch = 0.85;
       var p = T.voice.speak(text, ov); talkStart(text, p); return true;
     } catch (e) { return false; }
@@ -182,15 +227,8 @@
 
   /* ---------- Bulle ---------- */
   function hideBub() { clearTimeout(bubT); if (bub) bub.hidden = true; }
-  function placeBub() {
-    var a = area(), w = Math.min(300, a.W - 16), h;
-    bub.style.width = w + 'px'; bub.style.maxHeight = Math.max(90, Math.min(a.b - a.t - 8, a.H * 0.6)) + 'px';
-    h = bub.offsetHeight;
-    var x = Math.max(8, Math.min(a.W - w - 8, pos.x - w / 2)), y = pos.y - hgt() / 2 - h - 8;
-    if (y < a.t) y = pos.y + hgt() / 2 + 8;
-    if (y + h > a.b) y = Math.max(a.t, a.b - h);
-    bub.style.left = x + 'px'; bub.style.top = y + 'px';
-  }
+  /* La bulle a sa propre place dans la page, au-dessus des boutons du bas : elle pousse le contenu, elle ne le recouvre jamais. */
+  function placeBub() { /* rien à positionner : la mise en page s'en charge */ }
   /* btns : [{l, f, main}] ; sans bouton la bulle se range seule */
   function bubble(text, btns) {
     if (!bub) return; clearTimeout(bubT); bub.innerHTML = '';
@@ -200,7 +238,10 @@
       btns.forEach(function (b) { var x = document.createElement('button'); x.type = 'button'; x.className = 'fe-bb' + (b.main ? ' main' : ''); x.textContent = b.l; x.addEventListener('click', function (e) { e.stopPropagation(); try { b.f(); } catch (er) {} }); r.appendChild(x); });
       bub.appendChild(r);
     } else bubT = setTimeout(function () { hideBub(); mood('doux'); }, Math.max(4500, text.length * 75));
+    if (btns && btns.length) bubT = setTimeout(function () { if (tourOn) endTour(false); else { hideBub(); mood('doux'); } }, 40000);
     bub.hidden = false; bub.setAttribute('data-btns', btns && btns.length ? '1' : '0'); placeBub();
+    var vw = document.getElementById('view');   /* écran trop petit : pas de bulle (elle prendrait toute la place), la voix suffit */
+    if (vw && vw.clientHeight < 170) { if (tourOn) endTour(false); else hideBub(); }
   }
   /* Feuille parle : humeur, bulle, voix. o = { btns, force, silent } */
   function say(text, k, o) {
@@ -253,7 +294,7 @@
     var on = isOn();
     if (el) el.classList.toggle('fe-off', !on);
     if (pill) pill.classList.toggle('fe-off', on);
-    updateBadge();
+    updateBadge(); reserve(); clearTimeout(dodgeT); dodgeT = setTimeout(dodge, 300);
   }
   function updateBadge() {
     [badge, pillBadge].forEach(function (b) { if (b) { b.hidden = !pending; b.textContent = pending > 9 ? '9+' : String(pending); } });
@@ -345,28 +386,27 @@
   /* ---------- Visite guidée ---------- */
   function tourSteps() {
     return [
-      { t: 'Bonjour, je m\'appelle Feuille. Je reste avec vous sur tous les écrans pour vous aider à jardiner.', m: 'joie' },
-      { t: 'Touchez-moi : mon menu s\'ouvre. Du bout du doigt, vous pouvez aussi me déplacer où vous voulez.', m: 'doux' },
+      { t: 'Bonjour, je m\'appelle Feuille. Je reste avec vous pour vous aider à jardiner. Touchez-moi : mon menu s\'ouvre. Glissez le doigt pour me déplacer.', m: 'joie' },
       { t: 'En bas, cinq boutons : Accueil, Trouver, Mes pots, Conseils et Plus. Ils vous mènent partout.', m: 'pense', hl: true },
-      { t: 'Dans mon menu, « Aide sur cette page » vous explique chaque écran et chaque bouton.', m: 'ecoute' },
-      { t: 'Je peux aussi me ranger : un petit bouton « Feuille » me rappelle. Mes réglages sont dans mon menu.', m: 'fier' }
+      { t: 'Dans mon menu, « Aide sur cette page » explique chaque écran. Je peux aussi me ranger : un petit bouton « Feuille » me rappelle.', m: 'fier' }
     ];
   }
   function clearHl() { if (hlEl) { hlEl.classList.remove('fe-hl'); hlEl = null; } }
   function endTour(done) {
-    clearHl(); tourOn = false; var c = cfg(); c.tourDone = true; c.lastGreet = todayStr(); save();
-    if (done) say('Voilà, la visite est finie. Je suis là si vous avez besoin de moi.', 'fier'); else { hideBub(); mood('doux'); }
+    clearHl(); clearTimeout(tourT); var was = tourOn; tourOn = false; var c = cfg(); c.tourDone = true; c.lastGreet = todayStr(); save();
+    hideBub(); mood('doux');
+    if (done && was) say('Voilà, la visite est finie.', 'fier');
   }
   function tour() {
     var c = cfg(); closeMenu();
     if (!c.on) { c.on = true; save(); applyOn(); }
-    var steps = tourSteps(), i = 0; tourOn = true;
+    var steps = tourSteps(), i = 0; tourOn = true; clearTimeout(tourT);
     (function step() {
-      clearHl();
+      clearHl(); clearTimeout(tourT); tourT = setTimeout(function () { if (tourOn) endTour(false); }, 40000);
       if (i >= steps.length) { endTour(true); return; }
       var s = steps[i], last = i === steps.length - 1;
       if (s.hl) { hlEl = document.getElementById('tabs'); if (hlEl) hlEl.classList.add('fe-hl'); }
-      say(s.t, s.m, { force: true, btns: [{ l: last ? 'Terminer' : 'Suivant', main: true, f: function () { i++; step(); } }, { l: 'Passer la visite', f: function () { endTour(false); } }] });
+      say(s.t, s.m, { force: true, btns: [{ l: last ? 'Terminer' : 'Suivant', main: true, f: function () { i++; step(); } }, { l: 'Passer la visite', f: function () { endTour(false); hideBub(); } }] });
     })();
   }
 
@@ -404,7 +444,7 @@
     if (!appShown()) { setTimeout(welcome, 1500); return; }
     if (modalOpen() || !(T.store.s.flags && T.store.s.flags.onboarded)) { setTimeout(welcome, 1500); return; }
     if (!c.on) return;
-    if (!c.tourDone) { tour(); return; }
+    if (!c.tourDone) { c.tourDone = true; c.lastGreet = todayStr(); save(); setTimeout(check, 7000); return; }   /* la visite n'est jamais imposée : elle est proposée à l'accueil ou dans le menu */
     var d = todayStr();
     if (c.greet && c.level !== 'discrete' && c.lastGreet !== d) {
       c.lastGreet = d; save();
@@ -415,7 +455,7 @@
   }
   function onRoute(p) {
     var c = cfg(); closeMenu(); clamp(); place();
-    if (!tourOn) { hideBub(); }
+    if (tourOn) endTour(false); else hideBub();
     if (!c.on || tourOn || c.level !== 'enfant' || modalOpen()) return;
     var k = routeKey(p), now = Date.now(); if (narrAt[k] && now - narrAt[k] < 20000) return; narrAt[k] = now;
     setTimeout(function () { if (routeKey() === k && !tourOn && !busy()) say((HELP[k] || HELP.autre).e, 'joie'); }, 500);
@@ -446,7 +486,7 @@
     el.innerHTML = '<div class="fe-body"></div>'; document.body.appendChild(el);
     bub = document.createElement('div'); bub.className = 'fe-bub'; bub.hidden = true; bub.setAttribute('role', 'status'); bub.setAttribute('aria-live', 'polite');
     bub.addEventListener('click', function (e) { if (bub.getAttribute('data-btns') !== '1' && !e.target.closest('button')) { hideBub(); mood('doux'); } });
-    document.body.appendChild(bub);
+    var tabsEl = document.getElementById('tabs'); if (tabsEl && tabsEl.parentNode) tabsEl.parentNode.insertBefore(bub, tabsEl); else document.body.appendChild(bub);
     pill = document.createElement('button'); pill.type = 'button'; pill.className = 'fe-pill fe-off'; pill.setAttribute('aria-label', 'Rappeler Feuille');
     pill.innerHTML = '<span class="fe-pl">' + pillLeaf(c) + '</span><span class="fe-pt">Feuille</span><span class="fe-badge" hidden></span>';
     pill.addEventListener('click', function () { setOn(true); }); document.body.appendChild(pill); pillBadge = pill.querySelector('.fe-badge');
@@ -471,7 +511,9 @@
       syncAway(); routeTick();
       /* la taille du texte ou le clavier ont pu changer la place disponible : on remet Feuille dans la zone libre */
       var a = area(), sig = [a.t, a.b, a.W, a.H, cfg().size].join(',');
-      if (sig !== areaSig) { areaSig = sig; clamp(); place(); }
+      if (sig !== areaSig) { areaSig = sig; clamp(); place(); clearTimeout(dodgeT); dodgeT = setTimeout(dodge, 300); }
+      var v = document.getElementById('view'), vs = v ? v.scrollTop + ':' + v.scrollHeight + ':' + location.hash + ':' + (T.modalStack ? T.modalStack.length : 0) : '';
+      if (vs !== viewSig) { viewSig = vs; clearTimeout(dodgeT); dodgeT = setTimeout(dodge, 300); }
     }, 500);
     setInterval(function () { check(); }, 30 * 60 * 1000);
     document.addEventListener('visibilitychange', function () { if (!document.hidden) setTimeout(check, 1500); });
@@ -566,7 +608,7 @@
     settings: settings,
     accord: accord,
     /* en plus */
-    tour: tour, check: check, set: set, quietNow: quietNow, routeKey: routeKey, closeMenu: closeMenu, openMenu: openMenu, openSettings: function () { nav('#/feuille'); },
+    dodge: dodge, tour: tour, check: check, set: set, quietNow: quietNow, routeKey: routeKey, closeMenu: closeMenu, openMenu: openMenu, openSettings: function () { nav('#/feuille'); },
     helpFor: function (key) { return fmt((HELP[key] || HELP.autre).a); }, routes: function () { return Object.keys(HELP); },
     state: function () { return { ready: ready, on: isOn(), pos: pos && { x: pos.x, y: pos.y }, mood: cur, menu: !!menu, bubble: bub && !bub.hidden ? bub.textContent : '', away: away, tour: tourOn, pending: pending, size: sz() }; }
   };

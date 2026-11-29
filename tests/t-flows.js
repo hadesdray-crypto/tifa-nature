@@ -2,7 +2,7 @@
 module.exports = async function ({ L, browser, base }) {
   const ok = (p) => p.errors.filter((e) => !/script-src/.test(e)).length === 0;
   /* ---- 1. Première ouverture : accès demandés une seule fois ---- */
-  const FAKE_CAM = () => { window.__perm = 0; window.__TIFA_FAKE_NATIVE = { Camera: { requestPermissions: () => { window.__perm++; return Promise.resolve({ camera: 'granted' }); } } }; };
+  const FAKE_CAM = () => { window.__perm = 0; window.__TIFA_FAKE_NATIVE = { Camera: { requestPermissions: () => { window.__perm++; return Promise.resolve({ camera: 'granted' }); }, getPhoto: () => Promise.reject(new Error('User cancelled photos app')) } }; };
   let p = await L.newPage(browser, base, 'Pixel 8 (Android 14)', { beforeLoad: FAKE_CAM });
   await L.sleep(400);
   const seen = await p.evaluate(() => ({ modal: T.modalStack.length, txt: (document.querySelector('.modal') || {}).innerText || '' }));
@@ -10,7 +10,10 @@ module.exports = async function ({ L, browser, base }) {
   for (let i = 0; i < 5 && (await p.evaluate(() => T.modalStack.length)); i++) {
     const b = await p.$$('.modal-foot .btn'); await b[b.length - 1].tap(); await L.sleep(250);
   }
-  L.check('première ouverture : l\'accès à l\'appareil photo est demandé UNE fois', (await p.evaluate(() => window.__perm)) === 1 && (await p.evaluate(() => T.store.s.flags.permAsked)) === true);
+  L.check('première ouverture : une seule carte, aucun accès demandé au lancement', (await p.evaluate(() => window.__perm)) === 0 && (await p.evaluate(() => T.store.s.flags.onboarded)) === true);
+  await p.evaluate(() => T.native.photo('camera').catch(() => {})); await L.sleep(200);
+  await p.evaluate(() => T.native.photo('camera').catch(() => {})); await L.sleep(200);
+  L.check('appareil photo : accès demandé à la première photo, une seule fois', (await p.evaluate(() => window.__perm)) === 1 && (await p.evaluate(() => T.store.s.flags.permAsked)) === true);
   await p.reload({ waitUntil: 'load' }); await p.waitForFunction('window.__TIFA_STARTED===true'); await L.sleep(500);
   L.check('deuxième ouverture : ni présentation ni nouvelle demande', (await p.evaluate(() => T.modalStack.length)) === 0 && (await p.evaluate(() => window.__perm)) === 0);
   L.check('première ouverture : aucune erreur', ok(p));

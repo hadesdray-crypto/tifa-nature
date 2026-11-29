@@ -112,11 +112,14 @@
   };
   T.set = function () { return T.store.s.settings; };
 
+  /* Chargement : seulement un petit rond qui tourne, sans texte (lu « Chargement » par les lecteurs d'écran). */
+  T.spin = function () { return '<span class="spin" role="status" aria-label="Chargement"></span>'; };
+
   /* ---------- Messages ---------- */
   var toastTimer;
-  T.toast = function (msg, ms) {
+  T.toast = function (msg, ms, discret) {
     var t = document.getElementById('toast'); if (!t) return;
-    t.textContent = msg; t.className = 'show';
+    t.textContent = msg; t.className = 'show' + (discret ? ' soft' : '');
     clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.className = ''; }, ms || 2600);
   };
 

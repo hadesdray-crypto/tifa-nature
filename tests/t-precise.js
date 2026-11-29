@@ -54,7 +54,7 @@ module.exports = async function ({ L, browser, base }) {
     await p.reload({ waitUntil: 'load' }); await L.sleep(600);
     L.check(dev + ' clé conservée après redémarrage', await p.evaluate((k) => T.plantnet.key() === k, GOOD));
     await go(p, '#/photo');
-    L.check(dev + ' plus de bouton d\'activation, état « activée »', !(await p.evaluate(() => !!document.querySelector('a[href="#/photo/precise"].btn'))) && /activée/.test(await txt(p)));
+    L.check(dev + ' plus de bouton d\'activation en vue (rangé dans l\'encart facultatif), « Gérer ma clé »', !(await p.evaluate(() => [].some.call(document.querySelectorAll('a[href="#/photo/precise"].btn'), (a) => !a.closest('details')))) && /Gérer ma clé/.test(await p.evaluate(() => document.getElementById('view').textContent)));
     /* la reconnaissance utilise la clé de la personne */
     await p.evaluate(() => { I = T.ident; I.photo = 'data:image/jpeg;base64,/9j/4AAQ'; I.blob = new Blob(['x'], { type: 'image/jpeg' }); T.native.online = true; T.render(true); });
     st.calls = []; await act(p, 'identgo'); await L.sleep(400);

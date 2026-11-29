@@ -224,7 +224,7 @@
       '<button class="btn primary block" data-act="meteogo"' + (V.busy ? ' disabled' : '') + '>Voir la météo</button>';
     if (s && s.lat !== undefined) h += '<button class="btn block" data-act="meteorefresh"' + (V.busy ? ' disabled' : '') + '>Actualiser pour ' + T.esc(s.ville || 'ma commune') + '</button>';
     h += '</div>';
-    if (V.busy) h += '<div class="notice" role="status"><b>Chargement en cours…</b> Cela peut prendre quelques secondes.</div>';
+    if (V.busy) h += '<div class="spin-row">' + T.spin() + '</div>';
     if (V.msg) h += '<div class="notice ' + (V.kind || 'warn') + '" role="alert">' + T.esc(V.msg) + '</div>';
     if (V.cands && V.cands.length) {
       h += '<div class="card"><h3>Plusieurs communes trouvées</h3><p class="small muted">Touchez la vôtre.</p>';

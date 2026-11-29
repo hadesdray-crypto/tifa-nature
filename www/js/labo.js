@@ -905,7 +905,7 @@
   function saveOrientation(heading) {
     var g = null; try { g = T.jardin && T.jardin.get ? T.jardin.get() : null; } catch (e) {}
     if (!g) {
-      T.modal({ title: 'Plan de la cour', html: "<p>Vous n'avez pas encore de plan. Créez-le dans « Mon jardin », puis revenez enregistrer l'orientation. L'information reste affichée ici en attendant.</p>", buttons: [{ label: 'Fermer' }, { label: 'Ouvrir Mon jardin', primary: true, onClick: function () { location.hash = '#/jardin'; } }] });
+      T.modal({ title: 'Plan de la cour', html: "<p>Vous n'avez pas encore de plan. Créez-le dans « Plan de la cour », puis revenez enregistrer l'orientation. L'information reste affichée ici en attendant.</p>", buttons: [{ label: 'Fermer' }, { label: 'Ouvrir Mon jardin', primary: true, onClick: function () { location.hash = '#/jardin'; } }] });
       return;
     }
     var face = S.sun.face, SIDES = [['haut', 'Vers le haut du plan'], ['droite', 'Vers la droite du plan'], ['bas', 'Vers le bas du plan'], ['gauche', 'Vers la gauche du plan']];

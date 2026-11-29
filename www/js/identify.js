@@ -112,22 +112,25 @@
   };
 
   T.route(/^\/photo$/, 'trouver', function () {
-    var st = PN.status(), h = T.photoCard(I, 'ident', 'Reconnaître une plante', 'Prenez en photo une feuille ou une fleur, bien nette et bien éclairée, sur fond simple.');
-    if (I.photo) {
-      h += '<label class="lbl">Que montre la photo ?</label><div class="chips">' + ORGANS.map(function (o) { return '<button class="chip' + (I.organ === o[0] ? ' on' : '') + '" data-act="organ" data-val="' + o[0] + '" aria-pressed="' + (I.organ === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div>';
-      h += '<button class="btn primary block" data-act="identgo"' + (st !== 'ok' || I.busy ? ' disabled' : '') + '>Reconnaître cette plante</button>';
-    }
-    if (st === 'nokey') h += '<div class="notice"><b>Option : reconnaissance précise gratuite</b><br>Si vous le souhaitez, vous pouvez brancher le service Pl@ntNet, une seule fois.</div><a class="btn primary block" href="#/photo/precise">Découvrir cette option</a><p class="muted small">Sans cela, le mode guidé ci-dessous fonctionne sans connexion.</p>';
-    else if (st === 'offline') h += '<div class="notice warn">Pas de connexion internet : la reconnaissance par photo est en pause. Utilisez le mode guidé ci-dessous.</div>';
-    if (I.busy) h += '<div class="notice"><b>Analyse en cours…</b> Cela peut prendre quelques secondes.</div>';
-    if (I.error) h += '<div class="notice bad">' + T.esc(I.error) + '</div>';
+    var st = PN.status(), online = st === 'ok', h = '';
+    /* Étape 1 : la photo */
+    h += T.photoCard(I, 'ident', 'Étape 1 : la photo', 'Prenez en photo une feuille ou une fleur, bien nette et bien éclairée, sur fond simple.').replace('<h2>Étape 1', '<h2><span class="step-n">1</span>Étape 1');
     h += '</div>';
+    /* Étape 2 : le résultat (analyse en ligne si possible, sinon mode guidé sans connexion) */
+    h += '<div class="card"><h2><span class="step-n">2</span>Étape 2 : le résultat</h2>';
+    if (online && I.photo) {
+      h += '<label class="lbl">Que montre la photo ?</label><div class="chips">' + ORGANS.map(function (o) { return '<button class="chip' + (I.organ === o[0] ? ' on' : '') + '" data-act="organ" data-val="' + o[0] + '" aria-pressed="' + (I.organ === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div>';
+      h += '<button class="btn primary block" data-act="identgo"' + (I.busy ? ' disabled' : '') + '>Reconnaître cette plante</button>';
+    } else if (st === 'offline') h += '<div class="notice warn">Pas de connexion internet : répondez simplement aux questions ci-dessous.</div>';
+    else h += '<p class="muted small">Répondez aux questions : l\'application propose des pistes parmi ses fiches, sans connexion.</p>';
+    if (I.busy) h += '<div class="spin-row">' + T.spin() + '</div>';
+    if (I.error) h += '<div class="notice bad">' + T.esc(I.error) + '</div>';
     if (I.results) {
       if (!I.results.length) h += '<div class="notice warn">Aucune plante reconnue sur cette photo. Essayez une photo plus nette, avec une seule feuille ou fleur bien visible.</div>';
-      else h += '<h2>Résultats possibles</h2><p class="muted small">Propulsé par Pl@ntNet.</p><p class="muted small">Résultat indicatif : comparez toujours avec la fiche et votre plante.</p>' + I.results.slice(0, 4).map(resultCard).join('');
+      else h += '<h3>Résultats possibles</h3><p class="muted small">Propulsé par Pl@ntNet. Résultat indicatif : comparez toujours avec la fiche et votre plante.</p>' + I.results.slice(0, 4).map(resultCard).join('');
     }
     var cand = guided(), anyG = I.guide.cat || I.guide.lieu || I.guide.fleurit;
-    h += '<div class="card"><h2>Mode guidé (sans connexion)</h2><p class="muted small">Répondez aux questions : l\'application propose des pistes parmi ses fiches.</p>' +
+    h += '<h3>Mode guidé</h3>' +
       '<label class="lbl">Quel genre de plante ?</label>' + chipsFor(G_CATS, I.guide.cat, 'cat') +
       '<label class="lbl">Où pousse-t-elle ?</label>' + chipsFor(G_LIEU, I.guide.lieu, 'lieu') +
       '<label class="lbl">Fleurit-elle en ce moment ?</label>' + chipsFor([['', 'Je ne sais pas'], ['oui', 'Oui'], ['non', 'Non']], I.guide.fleurit, 'fleurit') + '</div>';
@@ -135,8 +138,15 @@
       h += '<h2>' + cand.length + ' piste' + (cand.length > 1 ? 's' : '') + '</h2>' + (cand.length ? cand.slice(0, 20).map(T.search.item).join('') : '<div class="notice warn">Aucune fiche ne correspond. Changez une réponse (par exemple « Je ne sais pas »).</div>');
       if (cand.length > 20) h += '<p class="muted small">Répondez à plus de questions pour réduire la liste.</p>';
     }
-    if (st !== 'nokey') h += '<p class="muted small"><a href="#/photo/precise">Reconnaissance précise : activée. Gérer ma clé</a></p>';
-    if (I.photo || anyG || I.results) h += '<button class="btn block" data-act="identreset">Recommencer</button>';
+    /* Étape 3 : que faire ensuite */
+    h += '<div class="card"><h2><span class="step-n">3</span>Étape 3 : que faire ensuite</h2><p class="muted small">Touchez la fiche de la plante trouvée pour savoir où la mettre et comment l\'arroser.</p>' +
+      '<a class="btn block" href="#/trouver">Chercher la fiche d\'une plante</a>' +
+      '<a class="btn block" style="margin-top:.5rem" href="#/maladie">Ma plante est malade</a>' +
+      '<a class="btn block" style="margin-top:.5rem" href="#/pots">Voir Mes pots</a>' +
+      ((I.photo || anyG || I.results) ? '<button class="btn block" style="margin-top:.5rem" data-act="identreset">Recommencer</button>' : '') + '</div>';
+    /* Facultatif : la clé Pl@ntNet, jamais obligatoire */
+    h += '<details class="more"><summary>Pour aller plus loin (facultatif)</summary><div class="card"><p>Si vous le souhaitez, vous pouvez brancher gratuitement le service Pl@ntNet pour que la photo soit reconnue en ligne. Ce n\'est pas nécessaire : le mode guidé fonctionne très bien sans.</p>' +
+      '<a class="btn block" href="#/photo/precise">' + (st === 'nokey' ? 'Découvrir cette option' : 'Gérer ma clé Pl@ntNet') + '</a></div></details>';
     return { title: 'Reconnaître une plante', html: h };
   });
 })();
