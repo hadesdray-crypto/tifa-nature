@@ -128,10 +128,11 @@ public final class SilenceCore {
     }
 
     /** Lit un champ texte simple d'un JSON (échappements \\uXXXX, \\", \\\\ gérés). */
-    static String champJson(String js, String cle) {
+    public static String champJson(String js, String cle) {
         int i = js.indexOf("\"" + cle + "\""); if (i < 0) return null;
         i = js.indexOf(':', i); if (i < 0) return null;
-        i = js.indexOf('"', i); if (i < 0) return null;
+        i++; while (i < js.length() && Character.isWhitespace(js.charAt(i))) i++;
+        if (i >= js.length() || js.charAt(i) != '"') return null;   /* valeur nulle ou non texte */
         StringBuilder b = new StringBuilder();
         for (int k = i + 1; k < js.length(); k++) {
             char c = js.charAt(k);

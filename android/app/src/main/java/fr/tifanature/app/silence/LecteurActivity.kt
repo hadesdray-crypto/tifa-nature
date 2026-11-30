@@ -68,7 +68,8 @@ class LecteurActivity : Activity() {
         val bas = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(20), dp(20), dp(20)); gravity = Gravity.CENTER }
         msg = TextView(this).apply { setTextColor(Color.WHITE); setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f); gravity = Gravity.CENTER; visibility = View.GONE }
         btnYoutube = bouton("Ouvrir dans YouTube (il peut y avoir de la pub)") {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=$id")))
+            val page = intent.getStringExtra("page")
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(page ?: "https://www.youtube.com/watch?v=$id")))
         }.apply { visibility = View.GONE }
         bas.addView(msg); bas.addView(btnYoutube)
         racine.addView(bas, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
@@ -86,6 +87,8 @@ class LecteurActivity : Activity() {
             override fun onPlayerError(e: PlaybackException) { Guard.log("lecture : ${e.errorCodeName}"); suivant() }
         })
 
+        val ftvId = intent.getStringExtra("ftvId")
+        if (ftvId != null) { lireFranceTv(ftvId, intent.getLongExtra("position", 0), false); return }
         val local = intent.getStringExtra("chemin")
         if (local != null) {
             btnQualite.visibility = View.GONE
@@ -96,6 +99,31 @@ class LecteurActivity : Activity() {
         }
         charger(intent.getLongExtra("position", 0))
     }
+
+    /** Émissions France.tv / Lumni : adresse signée demandée à chaque lecture, flux découpé lu directement (sans pub). */
+    private fun lireFranceTv(fid: String, pos: Long, nouvelEssai: Boolean) {
+        btnQualite.visibility = View.GONE
+        attente.visibility = View.VISIBLE
+        val page = intent.getStringExtra("page")
+        if (page != null) btnYoutube.text = "Ouvrir sur le site officiel (il peut y avoir de la pub)"
+        Thread {
+            try {
+                SilenceCore.init()
+                val u = FranceTv.flux(fid, intent.getStringExtra("domaine"))
+                val src = com.google.android.exoplayer2.source.hls.HlsMediaSource.Factory(
+                    com.google.android.exoplayer2.upstream.DefaultHttpDataSource.Factory().setUserAgent(DownloaderOk.UA).setAllowCrossProtocolRedirects(true)
+                ).createMediaSource(MediaItem.fromUri(u))
+                ui.post {
+                    etapeFtv = if (nouvelEssai) 2 else 1
+                    demarrer(src, pos)
+                }
+            } catch (e: Throwable) {
+                Guard.log("France.tv : ${e.message}")
+                ui.post { if (!nouvelEssai) lireFranceTv(fid, pos, true) else echec() }
+            }
+        }.start()
+    }
+    private var etapeFtv = 0
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
     private fun bouton(t: String, f: () -> Unit) = Button(this).apply {
@@ -161,6 +189,8 @@ class LecteurActivity : Activity() {
     /** Étape suivante de la cascade, sans jamais afficher de pub. */
     private fun suivant() {
         val pos = joueur?.currentPosition ?: 0
+        val f = intent.getStringExtra("ftvId")
+        if (f != null) { if (etapeFtv < 2) lireFranceTv(f, pos, true) else echec(); return }
         etape++
         when (etape) {
             1 -> { if (info != null) charger(pos) else secours(pos) }
@@ -180,7 +210,9 @@ class LecteurActivity : Activity() {
 
     private fun echec() {
         attente.visibility = View.GONE
-        msg.text = "Cette vidéo ne peut pas être lue sans pub pour le moment (YouTube bloque les autres chemins). Vous pouvez réessayer plus tard, ou la regarder sur YouTube."
+        msg.text = if (intent.getStringExtra("ftvId") != null)
+            "Cette émission ne peut pas être lue ici pour le moment (elle n'est peut-être plus disponible). Vous pouvez réessayer plus tard, ou la regarder sur le site officiel."
+        else "Cette vidéo ne peut pas être lue sans pub pour le moment (YouTube bloque les autres chemins). Vous pouvez réessayer plus tard, ou la regarder sur YouTube."
         msg.visibility = View.VISIBLE; btnYoutube.visibility = View.VISIBLE
     }
 
