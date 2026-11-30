@@ -1,0 +1,31 @@
+/* Tifa Nature - section « Silence, ça pousse ! ». Variables du thème existant uniquement. */
+.sl-home { min-height: 6.4rem; margin: 0 0 .9rem; }
+.sl-menu { display: grid; gap: .7rem; margin-bottom: .9rem; }
+.sl-menu .big { min-height: 5.4rem; }
+.sl-fan { margin: 0 0 .9rem; padding: .5rem .8rem; border-radius: .9rem; background: var(--bg2); color: var(--muted); font-size: .84rem; line-height: 1.35; }
+.sl-row { display: flex; flex-wrap: wrap; gap: .6rem; align-items: flex-start; }
+.sl-th { display: block; flex: 0 0 7rem; width: 7rem; max-width: 100%; border-radius: .6rem; overflow: hidden; background: var(--bg2); }
+.sl-th img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; background: var(--bg2); }
+.sl-tx { display: block; flex: 1 1 9rem; min-width: 0; }
+.sl-tx b { margin-bottom: .1rem; }
+.sl-tx i { display: block; font-style: normal; }
+.sl-tx .tag { margin-top: .3rem; }
+.sl-wrap { margin-bottom: .7rem; }
+.sl-wrap .item { margin-bottom: .4rem; }
+.sl-arrows { display: flex; flex-wrap: wrap; gap: .5rem; }
+.sl-arrows .btn { flex: 1 1 7rem; }
+.sl-player { position: relative; display: flex; align-items: center; justify-content: center; min-height: 200px; border-radius: var(--radius); overflow: hidden; background: #111a14; }
+.sl-player .spin { border-color: rgba(255, 255, 255, .3); border-top-color: #fff; }
+.sl-video { display: block; width: 100%; max-height: 70vh; background: #000; }
+.sl-frame { display: block; width: 100%; aspect-ratio: 16 / 9; min-height: 200px; border: 0; background: #000; }
+.sl-fail { padding: 1.2rem 1rem; color: #fff; text-align: center; }
+.sl-acts .btn + .btn, .sl-acts .btn + p + .btn, .sl-acts p + .btn { margin-top: .55rem; }
+.sl-acts h3 { margin-bottom: .6rem; }
+.sl-note { margin-bottom: .8rem; }
+.sl-note textarea.field { min-height: 7rem; resize: vertical; }
+.sl-ntxt { white-space: pre-wrap; }
+.sl-desc > summary { display: flex; align-items: center; min-height: var(--tap); font-weight: 700; cursor: pointer; color: var(--primary-d); }
+.sl-dtxt { white-space: pre-line; padding-top: .4rem; }
+.sl-tab { display: inline-flex; align-items: center; text-decoration: none; min-height: 2.75rem; }
+.sl-src { padding-left: 1.1rem; }
+.sl-srclink { display: inline-block; min-height: var(--tap); padding: .35rem 0; }

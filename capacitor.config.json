@@ -3,7 +3,7 @@
   "appName": "Tifa Nature",
   "webDir": "www",
   "android": {
-    "allowMixedContent": false
+    "allowMixedContent": true
   },
   "plugins": {
     "CapacitorHttp": { "enabled": true },

@@ -421,7 +421,11 @@
   /* ---------- Enregistrer / retrouver le dossier (fichier JSON, tout reste local) ---------- */
   D.build = function () {
     var s = T.store.s, tasks = (s.tasks || []).filter(function (t) { return t && t.id && t.titre; });
-    return { app: 'tifa-nature-dossier', version: 1, saved: new Date().toISOString(), pots: JSON.parse(JSON.stringify(D.plants())), journal: JSON.parse(JSON.stringify(s.journal || [])), tasks: JSON.parse(JSON.stringify(tasks)), garden: s.garden ? JSON.parse(JSON.stringify(s.garden)) : null };
+    var out = { app: 'tifa-nature-dossier', version: 1, saved: new Date().toISOString(), pots: JSON.parse(JSON.stringify(D.plants())), journal: JSON.parse(JSON.stringify(s.journal || [])), tasks: JSON.parse(JSON.stringify(tasks)), garden: s.garden ? JSON.parse(JSON.stringify(s.garden)) : null };
+    /* section « Silence, ça pousse ! » : favoris, listes, notes, vidéos vues (seulement s'il y en a) */
+    var sv = null; try { sv = T.silence && T.silence.exportData ? T.silence.exportData() : null; } catch (e) { sv = null; }
+    if (sv) out.silence = sv;
+    return out;
   };
   D.exportText = function () { return JSON.stringify(D.build()); };
   function fileName() { return 'mon-jardin-' + today() + '.json'; }
@@ -491,7 +495,7 @@
     if (typeof data === 'string') { try { data = JSON.parse(data); } catch (e) { return { ok: false, msg: 'Ce fichier n\'est pas un dossier Tifa Nature (texte illisible).' }; } }
     if (!data || typeof data !== 'object' || data.app !== 'tifa-nature-dossier' || !Array.isArray(data.pots)) return { ok: false, msg: 'Ce fichier n\'est pas un dossier Tifa Nature.' };
     D.migrate();
-    var s = T.store.s, snap = JSON.stringify({ pots: s.pots, journal: s.journal, tasks: s.tasks, garden: s.garden }), c = { pots: 0, notes: 0, tasks: 0 };
+    var s = T.store.s, snap = JSON.stringify({ pots: s.pots, journal: s.journal, tasks: s.tasks, garden: s.garden }), c = { pots: 0, notes: 0, tasks: 0 }, snapSil = (T.silence && T.silence.snapshot) ? T.silence.snapshot() : null;
     try {
       data.pots.slice(0, MAX_POTS).forEach(function (raw) {
         var n = cleanPot(raw); if (!n) return;
@@ -510,10 +514,11 @@
       var tids = {}; s.tasks.forEach(function (q) { if (q) tids[q.id] = 1; });
       (Array.isArray(data.tasks) ? data.tasks.slice(0, 300) : []).forEach(function (raw) { var n = cleanTask(raw); if (n && !tids[n.id] && s.tasks.length < 300) { tids[n.id] = 1; s.tasks.push(n); c.tasks++; } });
       if (!s.garden && data.garden && typeof data.garden === 'object' && Array.isArray(data.garden.items)) s.garden = data.garden;
-    } catch (e) { var o = JSON.parse(snap); s.pots = o.pots; s.journal = o.journal; s.tasks = o.tasks; s.garden = o.garden; return { ok: false, msg: 'Le dossier n\'a pas pu être lu. Rien n\'a été changé.' }; }
+      if (data.silence && T.silence && T.silence.importData) c.silence = T.silence.importData(data.silence);
+    } catch (e) { var o = JSON.parse(snap); s.pots = o.pots; s.journal = o.journal; s.tasks = o.tasks; s.garden = o.garden; if (snapSil !== null) T.silence.restore(snapSil); return { ok: false, msg: 'Le dossier n\'a pas pu être lu. Rien n\'a été changé.' }; }
     var back = JSON.parse(snap);
-    if (!commit(function () { s.pots = back.pots; s.journal = back.journal; s.tasks = back.tasks; s.garden = back.garden; })) return { ok: false, msg: 'Mémoire pleine : rien n\'a été changé.' };
-    return { ok: true, counts: c, msg: c.pots + ' plante' + (c.pots > 1 ? 's' : '') + ', ' + c.notes + ' note' + (c.notes > 1 ? 's' : '') + ' et ' + c.tasks + ' tâche' + (c.tasks > 1 ? 's' : '') + ' ajoutée' + ((c.pots + c.notes + c.tasks) > 1 ? 's' : '') + '.' };
+    if (!commit(function () { s.pots = back.pots; s.journal = back.journal; s.tasks = back.tasks; s.garden = back.garden; if (snapSil !== null) T.silence.restore(snapSil); })) return { ok: false, msg: 'Mémoire pleine : rien n\'a été changé.' };
+    return { ok: true, counts: c, msg: c.pots + ' plante' + (c.pots > 1 ? 's' : '') + ', ' + c.notes + ' note' + (c.notes > 1 ? 's' : '') + ' et ' + c.tasks + ' tâche' + (c.tasks > 1 ? 's' : '') + ' ajoutée' + ((c.pots + c.notes + c.tasks) > 1 ? 's' : '') + '.' + (c.silence ? ' Et ' + c.silence + ' élément' + (c.silence > 1 ? 's' : '') + ' de « Silence, ça pousse ! ».' : '') };
   };
   function finishImport(res) { T.toast(res.msg, 5000); if (res.ok) { T.closeModal(); T.render(); } }
   T.act.dsimport = function () {
