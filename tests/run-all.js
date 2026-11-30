@@ -18,6 +18,7 @@ const STEPS = [
   ['(h) engrais', './t-engrais', null],
   ['(h) insectes', './t-insectes', null],
   ['(h) assiette', './t-assiette', null],
+  ['(h) silence', './t-silence', null],
   ['(i) toxicité', './t-toxicite', null],
   ['(j) reconnaissance précise', './t-precise', null],
   ['(k) signalements', './t-signaler', null],

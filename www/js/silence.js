@@ -1,0 +1,773 @@
+/* Tifa Nature - section « Silence, ça pousse ! » (section non officielle, faite par un fan).
+   Routes : #/silence, #/silence/videos, #/silence/v/ID, #/silence/mes[/listes|notes|tel|vues], #/silence/mes/liste/ID,
+            #/silence/revoir, #/silence/emission, #/silence/liens.
+   Données : T.store.s.silence = { cache, fav[], listes[], notes[], hist[], dl{}, pos{}, meta{} } (tout reste sur le téléphone).
+   Plugin natif « Silence » (écrit à part) : chaine({page}) -> {videos,suite} ; flux({id}) -> {url,titre,description,duree} ;
+     telecharger({id}) -> {chemin,taille} avec l'événement « progression » {id,pourcent} ; supprimer({id}) ; liste().
+   Sans le plugin, tout continue de marcher : flux RSS officiel, puis liste gardée en mémoire ; lecteur YouTube officiel. */
+(function () {
+  'use strict';
+  var T = window.T, S = T.silence = {}, esc = T.esc;
+
+  var CHAINE = 'UClDjpetF1cOldIxuwyeOF5A';
+  var URL_RSS = 'https://www.youtube.com/feeds/videos.xml?channel_id=' + CHAINE;
+  var URL_CHAINE = 'https://www.youtube.com/channel/' + CHAINE;
+  var URL_FRANCETV = 'https://www.france.tv/france-5/silence-ca-pousse/';
+  var URL_LUMNI = 'https://www.lumni.fr/';
+  var PAGE = 12;
+
+  function $(id) { return document.getElementById(id); }
+  function clip(s, n) { s = String(s == null ? '' : s); return s.length > n ? s.slice(0, n) : s; }
+  function validId(id) { return typeof id === 'string' && /^[A-Za-z0-9_-]{6,20}$/.test(id); }
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+
+  /* ---------- Données ---------- */
+  var cleanedFor = null;
+  function isObj(x) { return x && typeof x === 'object' && !Array.isArray(x); }
+  function sanitize(o) {
+    var seen = {};
+    o.fav = o.fav.filter(function (id) { if (!validId(id) || seen[id]) return false; seen[id] = 1; return true; });
+    o.listes = o.listes.filter(function (l) { return isObj(l) && typeof l.id === 'string' && l.id && typeof l.nom === 'string' && l.nom.trim(); }).map(function (l) {
+      var sn = {}; return { id: clip(l.id, 40), nom: clip(l.nom, 40), ids: (Array.isArray(l.ids) ? l.ids : []).filter(function (id) { if (!validId(id) || sn[id]) return false; sn[id] = 1; return true; }) };
+    });
+    o.notes = o.notes.filter(function (n) { return isObj(n) && typeof n.id === 'string' && n.id && validId(n.vid) && typeof n.texte === 'string' && n.texte.trim(); }).map(function (n) {
+      return { id: clip(n.id, 40), vid: n.vid, t: +n.t || Date.now(), texte: clip(n.texte, 2000) };
+    });
+    var sh = {};
+    o.hist = o.hist.filter(function (h) { if (!isObj(h) || !validId(h.id) || sh[h.id]) return false; sh[h.id] = 1; return true; }).map(function (h) { return { id: h.id, t: +h.t || 0 }; }).slice(0, 200);
+    Object.keys(o.dl).forEach(function (k) { var d = o.dl[k]; if (!validId(k) || !isObj(d) || typeof d.chemin !== 'string' || !d.chemin) delete o.dl[k]; });
+    Object.keys(o.pos).forEach(function (k) { if (!validId(k) || !(+o.pos[k] > 0)) delete o.pos[k]; else o.pos[k] = Math.floor(+o.pos[k]); });
+    Object.keys(o.meta).forEach(function (k) { if (!validId(k) || !isObj(o.meta[k])) delete o.meta[k]; });
+  }
+  function st() {
+    var s = T.store.s, o = s.silence;
+    if (!isObj(o)) o = s.silence = {};
+    ['fav', 'listes', 'notes', 'hist'].forEach(function (k) { if (!Array.isArray(o[k])) o[k] = []; });
+    ['dl', 'pos', 'meta'].forEach(function (k) { if (!isObj(o[k])) o[k] = {}; });
+    if (!isObj(o.cache) || !Array.isArray(o.cache.videos)) o.cache = null;
+    if (cleanedFor !== o) { sanitize(o); cleanedFor = o; }
+    return o;
+  }
+  var saveT = null;
+  function flushSave() {
+    if (saveT) { clearTimeout(saveT); saveT = null; }
+    try { T.storageError = false; T.store.save(); if (T.storageError) { T.storageError = false; T.toast('La mémoire du téléphone est pleine : vos changements ne sont pas gardés.', 5000); } } catch (e) {}
+  }
+  function scheduleSave() { if (saveT) clearTimeout(saveT); saveT = setTimeout(flushSave, 400); }
+  var save = flushSave;
+  window.addEventListener('pagehide', flushSave);
+  document.addEventListener('visibilitychange', function () { if (document.hidden) flushSave(); });
+
+  /* ---------- Dates, durées, tailles ---------- */
+  function normDate(d) {
+    if (d == null || d === '') return '';
+    var t = typeof d === 'number' ? d : Date.parse(String(d));
+    return isNaN(t) ? '' : new Date(t).toISOString();
+  }
+  function fmtDate(iso) {
+    var t = typeof iso === 'number' ? iso : Date.parse(iso || ''); if (isNaN(t)) return '';
+    var d = new Date(t); return d.getDate() + ' ' + T.MOIS[d.getMonth()].toLowerCase() + ' ' + d.getFullYear();
+  }
+  function toSec(d) {
+    if (d == null || d === '') return null;
+    if (typeof d === 'number') return isFinite(d) && d >= 0 ? Math.round(d) : null;
+    var s = String(d).trim(), m;
+    if (/^\d+$/.test(s)) return parseInt(s, 10);
+    if ((m = /^(?:(\d+):)?(\d{1,2}):(\d{2})$/.exec(s))) return (parseInt(m[1] || '0', 10) * 3600) + parseInt(m[2], 10) * 60 + parseInt(m[3], 10);
+    if ((m = /^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/.exec(s))) return parseInt(m[1] || '0', 10) * 3600 + parseInt(m[2] || '0', 10) * 60 + parseInt(m[3] || '0', 10);
+    return null;
+  }
+  function fmtDur(sec) {
+    if (sec == null || !isFinite(sec) || sec < 0) return '';
+    sec = Math.round(sec); var h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+    if (h) return h + ' h ' + pad2(m) + ' min' + (s ? ' ' + pad2(s) : '');
+    if (m) return m + ' min' + (s ? ' ' + pad2(s) : '');
+    return s + ' s';
+  }
+  function fmtSize(b) {
+    b = +b || 0;
+    if (b >= 1073741824) return (b / 1073741824).toFixed(1).replace('.', ',') + ' Go';
+    if (b >= 1048576) return Math.round(b / 1048576) + ' Mo';
+    if (b >= 1024) return Math.round(b / 1024) + ' Ko';
+    return b + ' o';
+  }
+
+  /* ---------- Plugin natif ---------- */
+  S.plugin = function () {
+    try {
+      var f = window.__TIFA_FAKE_NATIVE && window.__TIFA_FAKE_NATIVE.Silence; if (f) return f;
+      var c = window.Capacitor; return (c && c.Plugins && c.Plugins.Silence) || null;
+    } catch (e) { return null; }
+  };
+  S.natif = function () { var P = S.plugin(); return !!(P && (typeof P.chaine === 'function' || typeof P.flux === 'function' || typeof P.telecharger === 'function')); };
+  function has(m) { var P = S.plugin(); return !!(P && typeof P[m] === 'function'); }
+  function withTimeout(p, ms) {
+    return new Promise(function (res, rej) {
+      var t = setTimeout(function () { rej(new Error('délai')); }, ms);
+      Promise.resolve(p).then(function (v) { clearTimeout(t); res(v); }, function (e) { clearTimeout(t); rej(e); });
+    });
+  }
+  function call(m, arg, ms) { return withTimeout(Promise.resolve().then(function () { return S.plugin()[m](arg); }), ms || 25000); }
+  function isOffline() { try { return navigator.onLine === false || (T.native && T.native.online === false); } catch (e) { return false; } }
+  function fileSrc(p) { try { var c = window.Capacitor; return c && typeof c.convertFileSrc === 'function' ? c.convertFileSrc(p) : p; } catch (e) { return p; } }
+
+  /* ---------- Liste des vidéos : plugin, puis flux officiel, puis mémoire ---------- */
+  function cleanList(arr) {
+    var out = [], seen = {};
+    (Array.isArray(arr) ? arr : []).forEach(function (x) {
+      if (!x || !validId(x.id) || seen[x.id]) return; seen[x.id] = 1;
+      out.push({ id: x.id, titre: clip(String(x.titre || '').replace(/\s+/g, ' ').trim() || 'Sans titre', 200), date: normDate(x.date), duree: toSec(x.duree), description: clip(x.description || '', 1500) });
+    });
+    return out;
+  }
+  function txt(e, tag) { var n = e.getElementsByTagName(tag)[0]; return n ? n.textContent : ''; }
+  function parseRss(xml) {
+    var doc = new DOMParser().parseFromString(String(xml), 'text/xml');
+    if (doc.getElementsByTagName('parsererror').length) throw new Error('flux illisible');
+    var es = doc.getElementsByTagName('entry'), out = [], i;
+    for (i = 0; i < es.length; i++) out.push({ id: txt(es[i], 'yt:videoId'), titre: txt(es[i], 'title'), date: txt(es[i], 'published'), description: txt(es[i], 'media:description') });
+    out = cleanList(out);
+    if (!out.length) throw new Error('flux vide');
+    return out;
+  }
+  function viaNatif(token) {
+    if (!has('chaine')) return Promise.reject(new Error('pas de plugin'));
+    return call('chaine', { page: token == null ? 1 : token }, 25000).then(function (r) {
+      if (!r || !Array.isArray(r.videos)) throw new Error('réponse inattendue');
+      var l = cleanList(r.videos); if (!l.length && token == null) throw new Error('liste vide');
+      return { videos: l, suite: (r.suite === 0 || r.suite) ? r.suite : null, source: 'natif' };
+    });
+  }
+  function viaRss() {
+    if (isOffline() || typeof fetch !== 'function') return Promise.reject(new Error('hors connexion'));
+    var ctl = window.AbortController ? new AbortController() : null, to = setTimeout(function () { if (ctl) ctl.abort(); }, 15000);
+    return fetch(URL_RSS, { cache: 'no-store', credentials: 'omit', signal: ctl ? ctl.signal : undefined }).then(function (x) {
+      if (!x.ok) throw new Error('http ' + x.status); return x.text();
+    }).then(function (t) { clearTimeout(to); return { videos: parseRss(t), suite: null, source: 'rss' }; }, function (e) { clearTimeout(to); throw e; });
+  }
+  function viaCache() {
+    var c = st().cache;
+    if (c && c.videos.length) return Promise.resolve({ videos: cleanList(c.videos), suite: null, source: 'cache', t: c.t || 0 });
+    return Promise.reject(new Error('aucune liste gardée'));
+  }
+  function keep(r, token) {
+    var o = st(), vids = r.videos.map(function (v) { return { id: v.id, titre: v.titre, date: v.date, duree: v.duree, description: clip(v.description, 300) }; });
+    if (token != null && o.cache) { var have = {}; o.cache.videos.forEach(function (v) { have[v.id] = 1; }); vids.forEach(function (v) { if (!have[v.id]) o.cache.videos.push(v); }); o.cache.videos = o.cache.videos.slice(0, 150); o.cache.t = Date.now(); }
+    else o.cache = { t: Date.now(), videos: vids.slice(0, 150) };
+    scheduleSave();
+  }
+  /* S.liste({suite}) -> Promise { videos, suite, source: 'natif'|'rss'|'cache', t } */
+  S.liste = function (opts) {
+    var token = opts && opts.suite != null ? opts.suite : null;
+    if (token != null) return viaNatif(token).then(function (r) { keep(r, token); return r; });
+    return viaNatif(null).catch(function () { return viaRss(); }).then(function (r) { keep(r, null); return r; }, function () { return viaCache(); });
+  };
+
+  /* ---------- Mémoire des titres (pour les listes et notes hors connexion) ---------- */
+  function remember(v) {
+    if (!v || !validId(v.id)) return;
+    var m = st().meta, old = m[v.id] || {};
+    m[v.id] = { titre: clip(v.titre || old.titre || '', 200), date: normDate(v.date) || old.date || '', duree: toSec(v.duree) != null ? toSec(v.duree) : (old.duree != null ? old.duree : null) };
+  }
+  var VL = { videos: [], suite: null, source: '', t: 0, loaded: false, loading: false, failed: false, at: 0, shown: PAGE, q: '', sort: 'recent' };
+  function findVideo(id) {
+    var i, o = st(), pools = [VL.videos, o.cache ? o.cache.videos : []];
+    for (var p = 0; p < pools.length; p++) for (i = 0; i < pools[p].length; i++) if (pools[p][i].id === id) return pools[p][i];
+    if (o.meta[id]) return { id: id, titre: o.meta[id].titre || '', date: o.meta[id].date || '', duree: o.meta[id].duree, description: '' };
+    return null;
+  }
+  function vidOf(id) {
+    var v = findVideo(id) || { id: id };
+    return { id: id, titre: v.titre || 'Vidéo sans titre', date: v.date || '', duree: v.duree == null ? null : v.duree, description: v.description || DESC[id] || '' };
+  }
+
+  /* ---------- Rangées de vidéos ---------- */
+  function rowHtml(v, sub) {
+    var meta = [fmtDate(v.date), fmtDur(v.duree)].filter(Boolean).join(' · '), dl = st().dl[v.id];
+    return '<a class="item sl-row" href="#/silence/v/' + esc(v.id) + '"><span class="sl-th"><img src="https://i.ytimg.com/vi/' + esc(v.id) + '/mqdefault.jpg" alt="" loading="lazy" width="320" height="180"></span>' +
+      '<span class="sl-tx"><b>' + esc(v.titre) + '</b>' + (meta ? '<i>' + esc(meta) + '</i>' : '') + (sub ? '<i class="sl-sub">' + esc(sub) + '</i>' : '') + (dl ? '<span class="tag ok">Sur le téléphone</span>' : '') + '</span></a>';
+  }
+  function byDateDesc(a, b) { var x = Date.parse(a.date), y = Date.parse(b.date); if (isNaN(x) && isNaN(y)) return 0; if (isNaN(x)) return 1; if (isNaN(y)) return -1; return y - x; }
+  function byName(a, b) { var x = T.norm(a.titre), y = T.norm(b.titre); return x < y ? -1 : (x > y ? 1 : 0); }
+  function sortList(arr, mode) {
+    var l = arr.map(function (v, i) { return { v: v, i: i }; });
+    l.sort(function (a, b) {
+      var r = 0;
+      if (mode === 'recent' || mode === 'date') r = byDateDesc(a.v, b.v);
+      else if (mode === 'ancien') r = -byDateDesc(a.v, b.v);
+      else if (mode === 'nom') r = byName(a.v, b.v);
+      return r || (a.i - b.i);
+    });
+    return l.map(function (x) { return x.v; });
+  }
+  function chipsSort(act, cur, items) {
+    return '<div class="chips" role="group" aria-label="Tri">' + items.map(function (i) { return '<button type="button" class="chip' + (cur === i[0] ? ' on' : '') + '" data-act="' + act + '" data-v="' + i[0] + '" aria-pressed="' + (cur === i[0]) + '">' + esc(i[1]) + '</button>'; }).join('') + '</div>';
+  }
+
+  /* ---------- Liens externes (comme le reste de l'appli) ---------- */
+  function ext(href, label, cls) { return '<a class="' + (cls || 'btn block') + '" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer" data-act="slopen">' + label + '</a>'; }
+  T.act.slopen = function (el, e) {
+    if (isOffline()) { if (e && e.preventDefault) e.preventDefault(); T.toast('Il faut internet pour ouvrir ce site.', 3200); return; }
+    try {
+      var cap = window.Capacitor, B = cap && cap.Plugins && cap.Plugins.Browser;
+      if (B && typeof B.open === 'function') { if (e && e.preventDefault) e.preventDefault(); B.open({ url: el.getAttribute('href') }); }
+    } catch (x) { /* le lien normal prend le relais */ }
+  };
+
+  /* =================================================================
+     Accueil de la section
+     ================================================================= */
+  T.route(/^\/silence$/, 'accueil', function () {
+    var h = '<div class="hero"><h2>Silence, ça pousse !</h2><p>Vos vidéos de jardinage préférées, au même endroit.</p></div>';
+    h += '<p class="sl-fan">Section non officielle, faite par un fan. L\'émission appartient à France Télévisions.</p>';
+    h += '<div class="sl-menu">' +
+      '<a class="big t8" href="#/silence/videos"><b>Les vidéos</b><span>Toutes les vidéos de la chaîne officielle</span></a>' +
+      '<a class="big t6" href="#/silence/mes"><b>Mes enregistrements</b><span>Favoris, listes, notes, vidéos sur le téléphone</span></a>' +
+      '<a class="big t3" href="#/silence/revoir"><b>Revoir les émissions</b><span>Sur France.tv ou Lumni</span></a>' +
+      '<a class="big t1" href="#/silence/emission"><b>L\'émission</b><span>Qui, quand, comment</span></a>' +
+      '<a class="big t4" href="#/silence/liens"><b>Liens officiels</b><span>Chaîne, France.tv, Lumni</span></a></div>';
+    return { title: 'Silence, ça pousse !', html: h };
+  });
+
+  /* =================================================================
+     Les vidéos
+     ================================================================= */
+  function filtered() {
+    var words = T.norm(VL.q).split(' ').filter(Boolean), l = VL.videos;
+    if (words.length) l = l.filter(function (v) { var t = T.norm(v.titre); return words.every(function (w) { return t.indexOf(w) >= 0; }); });
+    return sortList(l, VL.sort);
+  }
+  function drawList() {
+    var box = $('sl-list'); if (!box) return;
+    var h = '';
+    if (VL.source === 'cache' && VL.videos.length) h += '<div class="notice warn">Liste enregistrée le ' + esc(fmtDate(VL.t) || 'jour inconnu') + ' (pas de connexion).</div>';
+    if (!VL.videos.length) {
+      if (VL.loading) h += '<div class="spin-row">' + T.spin() + '</div>';
+      else h += '<div class="card"><h3>Les vidéos ne se chargent pas</h3><p>Vérifiez votre connexion, puis touchez « Réessayer ». Vous pouvez aussi voir la chaîne directement sur YouTube.</p><button class="btn primary block" data-act="slretry">Réessayer</button>' + ext(URL_CHAINE, 'Ouvrir la chaîne sur YouTube') + '</div>';
+    } else {
+      var list = filtered();
+      if (VL.q.trim()) h += '<p class="small muted" role="status">' + list.length + (list.length > 1 ? ' vidéos trouvées' : ' vidéo trouvée') + '.' + (VL.suite ? ' La recherche porte sur les vidéos déjà chargées.' : '') + '</p>';
+      if (!list.length) h += '<div class="card"><p>Aucune vidéo ne correspond à votre recherche.</p>' + (VL.suite ? '<p class="small muted">Touchez « Voir plus » pour charger d\'autres vidéos.</p>' : '') + '</div>';
+      list.slice(0, VL.shown).forEach(function (v) { h += rowHtml(v); });
+      if (VL.loading) h += '<div class="spin-row">' + T.spin() + '</div>';
+      else if (list.length > VL.shown || VL.suite != null) h += '<button class="btn block" data-act="slmore">Voir plus</button>';
+    }
+    box.innerHTML = h;
+  }
+  function loadVideos(more) {
+    if (VL.loading) return;
+    if (!more && VL.loaded && Date.now() - VL.at < 120000) { drawList(); return; }
+    VL.loading = true; drawList();
+    S.liste({ suite: more ? VL.suite : null }).then(function (r) {
+      if (more) { var have = {}; VL.videos.forEach(function (v) { have[v.id] = 1; }); r.videos.forEach(function (v) { if (!have[v.id]) VL.videos.push(v); }); }
+      else { VL.videos = r.videos; VL.shown = PAGE; VL.source = r.source; VL.t = r.t || 0; }
+      VL.suite = r.suite; VL.loaded = true; VL.at = Date.now(); VL.loading = false;
+    }, function () {
+      VL.loading = false; if (more) T.toast('Impossible de charger la suite. Réessayez plus tard.', 3200);
+    }).then(drawList);
+  }
+  T.route(/^\/silence\/videos$/, 'accueil', function () {
+    var h = '<div class="card"><label class="lbl" for="sl-q" style="margin-top:0">Chercher dans les titres</label><input id="sl-q" class="field" type="search" value="' + esc(VL.q) + '" placeholder="Un mot du titre" autocomplete="off" enterkeyhint="search" data-input="slq">' +
+      '<label class="lbl">Trier</label>' + chipsSort('slsort', VL.sort, [['recent', 'Plus récentes'], ['ancien', 'Plus anciennes']]) + '</div><div id="sl-list"></div>';
+    return { title: 'Les vidéos', html: h, after: function () { loadVideos(false); } };
+  });
+  T.input.slq = function (el) { VL.q = el.value; VL.shown = PAGE; drawList(); };
+  T.act.slsort = function (el) { VL.sort = el.getAttribute('data-v') === 'ancien' ? 'ancien' : 'recent'; VL.shown = PAGE; T.render(true); };
+  T.act.slmore = function () {
+    var n = filtered().length;
+    if (n > VL.shown) { VL.shown += PAGE; drawList(); return; }
+    if (VL.suite != null) { VL.shown += PAGE; loadVideos(true); }
+  };
+  T.act.slretry = function () { VL.loaded = false; loadVideos(false); };
+
+  /* =================================================================
+     Une vidéo
+     ================================================================= */
+  var CUR = { id: '', vid: null, frame: false }, PL = null, DL = {}, RG = null, seenDone = {}, DESC = {};
+
+  function plantsIn(text) {
+    var t = ' ' + T.norm(text) + ' ', out = [];
+    (T.D.plantes || []).forEach(function (p) {
+      var names = [p.nom].concat(p.synonymes || []);
+      for (var i = 0; i < names.length; i++) {
+        var n = T.norm(names[i]); if (n.length < 3) continue;
+        if (t.indexOf(' ' + n + ' ') >= 0 || t.indexOf(' ' + n + 's ') >= 0 || t.indexOf(' ' + n + 'x ') >= 0) { out.push(p); return; }
+      }
+    });
+    return out;
+  }
+  function plantsHtml(v) {
+    var a = plantsIn(v.titre || ''), where = 'le titre';
+    if (!a.length) { a = plantsIn(v.description || ''); where = 'la description'; }
+    if (!a.length) return '';
+    return '<div class="card"><h3>Plantes de l\'appli citées dans ' + where + '</h3><div class="chips">' + a.slice(0, 12).map(function (p) { return '<a class="chip sl-tab" href="#/plante/' + esc(p.id) + '">' + esc(p.nom) + '</a>'; }).join('') + '</div></div>';
+  }
+  function descHtml(v) {
+    if (!v.description || !v.description.trim()) return '';
+    return '<details class="card sl-desc"><summary>Description de la vidéo</summary><div class="sl-dtxt">' + esc(v.description) + '</div></details>';
+  }
+  function actionsHtml(id) {
+    var o = st(), fav = o.fav.indexOf(id) >= 0, d = o.dl[id], dlp = DL[id], inL = o.listes.filter(function (l) { return l.ids.indexOf(id) >= 0; });
+    var h = '<div class="card sl-acts"><h3>Pour moi</h3>';
+    h += '<button class="btn block' + (fav ? '' : ' primary') + '" data-act="slfav" data-id="' + esc(id) + '" aria-pressed="' + fav + '">' + (fav ? 'Retirer des favoris' : 'Ajouter à mes favoris') + '</button>';
+    h += '<button class="btn block" data-act="slranger" data-id="' + esc(id) + '">Ranger dans une liste…</button>';
+    if (inL.length) h += '<p class="small muted">Dans : ' + esc(inL.map(function (l) { return l.nom; }).join(', ')) + '</p>';
+    h += '<button class="btn block" data-act="slnoteadd" data-id="' + esc(id) + '">Ma note</button>';
+    if (dlp) h += '<div class="sl-prog" role="status"><p class="small" style="margin:.5rem 0 .2rem">Enregistrement en cours : <b id="sl-pct">' + dlp.pct + ' %</b></p><div class="bar"><div id="sl-bar" style="width:' + dlp.pct + '%"></div></div></div>';
+    else if (d) h += '<p class="small" style="margin:.6rem 0 .2rem">Enregistrée sur le téléphone' + (d.taille ? ' (' + esc(fmtSize(d.taille)) + ')' : '') + '. Elle se lit sans internet.</p><button class="btn danger block" data-act="sltelrm" data-id="' + esc(id) + '">Supprimer du téléphone</button>';
+    else h += '<button class="btn block" data-act="sltel" data-id="' + esc(id) + '">Enregistrer pour regarder sans internet</button>';
+    return h + '</div>';
+  }
+  function notesHtml(id) {
+    var l = st().notes.filter(function (n) { return n.vid === id; }).sort(function (a, b) { return a.t - b.t; });
+    if (!l.length) return '';
+    return '<div class="card"><h3>Mes notes</h3>' + l.map(function (n) {
+      return '<div class="sl-note"><label class="lbl" for="sl-n-' + esc(n.id) + '">Note du ' + esc(fmtDate(n.t)) + '</label>' +
+        '<textarea id="sl-n-' + esc(n.id) + '" class="field" rows="4" maxlength="2000" data-input="slnote" data-nid="' + esc(n.id) + '" placeholder="Écrivez ici : c\'est gardé tout seul">' + esc(n.texte) + '</textarea>' +
+        '<div class="row"><span class="small muted grow" id="sl-ns-' + esc(n.id) + '" role="status">Gardée automatiquement.</span><button class="btn" data-act="slnotedel" data-nid="' + esc(n.id) + '">Supprimer cette note</button></div></div>';
+    }).join('') + '</div>';
+  }
+  function setHtml(id, html) { var e = $(id); if (e) e.innerHTML = html; }
+  function refreshActions(id) { if (CUR.id === id) { setHtml('sl-actions', actionsHtml(id)); setHtml('sl-notes', notesHtml(id)); } }
+  function fillInfo(id) {
+    if (CUR.id !== id) return;
+    var v = vidOf(id), meta = [fmtDate(v.date), fmtDur(v.duree)].filter(Boolean).join(' · ');
+    var f = findVideo(id), t = $('sl-vt'); if (t) t.textContent = f && f.titre ? f.titre : 'Vidéo de Silence, ça pousse !';
+    setHtml('sl-vd', esc(meta));
+    setHtml('sl-desc', descHtml(v)); setHtml('sl-plantes', plantsHtml(v));
+  }
+
+  T.route(/^\/silence\/v\/([^/]+)$/, 'accueil', function (m) {
+    var id = ''; try { id = decodeURIComponent(m[1]); } catch (e) { id = ''; }
+    stopPlayer();
+    if (!validId(id)) return { title: 'Vidéo', html: '<div class="notice warn">Cette vidéo n\'existe pas. <a href="#/silence/videos">Retour aux vidéos</a></div>' };
+    CUR = { id: id, vid: null, frame: false };
+    var v = vidOf(id), f0 = findVideo(id), known = !!(f0 && f0.titre), meta = [fmtDate(v.date), fmtDur(v.duree)].filter(Boolean).join(' · ');
+    var h = '<div class="card"><h2 id="sl-vt" style="margin-top:0">' + esc(known ? v.titre : 'Vidéo de Silence, ça pousse !') + '</h2><p class="muted small" id="sl-vd">' + esc(meta) + '</p>' +
+      '<div id="sl-resume"></div><div class="sl-player" id="sl-player"><div class="spin-row">' + T.spin() + '</div></div><div id="sl-pmsg"></div></div>' +
+      '<div id="sl-actions">' + actionsHtml(id) + '</div><div id="sl-notes">' + notesHtml(id) + '</div><div id="sl-desc">' + descHtml(v) + '</div><div id="sl-plantes">' + plantsHtml(v) + '</div>' +
+      ext('https://www.youtube.com/watch?v=' + id, 'Ouvrir dans YouTube', 'btn block');
+    return { title: 'Vidéo', html: h, after: function () { openVideo(id); } };
+  });
+
+  /* Lecteur en cascade : fichier du téléphone, flux sans pub, lecteur YouTube officiel. */
+  function fail(msg) { return { user: msg }; }
+  function seen(id) {
+    if (seenDone[id]) return; seenDone[id] = 1;
+    var o = st(); o.hist = o.hist.filter(function (h) { return h.id !== id; }); o.hist.unshift({ id: id, t: Date.now() }); if (o.hist.length > 200) o.hist.length = 200;
+    remember(vidOf(id)); scheduleSave();
+  }
+  function savePos(vid, id) {
+    try {
+      var t = Math.floor(vid.currentTime || 0), d = vid.duration || 0, o = st(); if (!isFinite(t)) return;
+      if (d && isFinite(d) && d - t < 10) delete o.pos[id]; else if (t >= 5) { o.pos[id] = t; remember(vidOf(id)); }
+      scheduleSave();
+    } catch (e) {}
+  }
+  function stopPlayer() {
+    var c = CUR;
+    if (c && c.vid) { try { savePos(c.vid, c.id); c.vid.pause(); c.vid.removeAttribute('src'); c.vid.load(); } catch (e) {} c.vid = null; }
+    PL = null; flushSave();
+  }
+  S.stop = stopPlayer;
+  window.addEventListener('hashchange', stopPlayer);
+
+  function mountVideo(box, id, src, tok) {
+    return new Promise(function (res, rej) {
+      var vid = document.createElement('video'), done = false, last = 0;
+      vid.controls = true; vid.setAttribute('playsinline', ''); vid.setAttribute('preload', 'metadata'); vid.className = 'sl-video'; vid.style.display = 'none';
+      var to = setTimeout(function () { bad(); }, 20000);
+      function bad() { if (done) return; done = true; clearTimeout(to); try { vid.pause(); vid.removeAttribute('src'); vid.load(); } catch (e) {} if (vid.parentNode) vid.parentNode.removeChild(vid); rej(null); }
+      vid.addEventListener('error', bad);
+      vid.addEventListener('loadedmetadata', function () {
+        if (done) return; done = true; clearTimeout(to);
+        if (PL !== tok) { try { vid.removeAttribute('src'); vid.load(); } catch (e) {} rej(null); return; }
+        while (box.firstChild && box.firstChild !== vid) box.removeChild(box.firstChild);
+        vid.style.display = ''; CUR.vid = vid; res(vid);
+      });
+      vid.addEventListener('play', function () { seen(id); });
+      vid.addEventListener('timeupdate', function () {
+        if (!document.body.contains(vid)) { vid.pause(); return; }
+        var t = Math.floor(vid.currentTime || 0); if (Math.abs(t - last) >= 5) { last = t; savePos(vid, id); }
+      });
+      vid.addEventListener('pause', function () { savePos(vid, id); });
+      vid.addEventListener('ended', function () { delete st().pos[id]; scheduleSave(); });
+      box.appendChild(vid); vid.src = src;
+    });
+  }
+  function stepFichier(box, id, tok) {
+    var d = st().dl[id]; if (!d || !d.chemin) return Promise.reject(null);
+    return mountVideo(box, id, fileSrc(d.chemin), tok).then(function () { return 'fichier'; }, function () { throw fail('Le fichier enregistré sur le téléphone ne se lit pas.'); });
+  }
+  function stepFlux(box, id, tok) {
+    if (!has('flux')) return Promise.reject(null);
+    return call('flux', { id: id }, 25000).then(function (r) {
+      if (!r || typeof r.url !== 'string' || !/^https?:\/\//i.test(r.url)) throw new Error('adresse absente');
+      remember({ id: id, titre: r.titre || (findVideo(id) || {}).titre, date: (findVideo(id) || {}).date, duree: r.duree });
+      if (r.description) DESC[id] = clip(r.description, 1500);
+      fillInfo(id);
+      return mountVideo(box, id, r.url, tok);
+    }).then(function () { return 'flux'; }, function () { throw fail('La lecture sans pub n\'a pas pu démarrer.'); });
+  }
+  function frameHtml(id, start) {
+    return '<iframe class="sl-frame" src="https://www.youtube-nocookie.com/embed/' + esc(id) + (start ? '?start=' + start + '&autoplay=1' : '') + '" title="Lecteur YouTube" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>';
+  }
+  function stepCadre(box, id) {
+    if (isOffline()) return Promise.reject(fail('Pas de connexion : la vidéo ne peut pas être lue maintenant.'));
+    box.innerHTML = frameHtml(id, 0); CUR.frame = true; seen(id);
+    return Promise.resolve('cadre');
+  }
+  function openVideo(id) {
+    var tok = {}; PL = tok;
+    var box = $('sl-player'); if (!box) return;
+    var fails = [], steps = [stepFichier, stepFlux, stepCadre];
+    function alive() { return PL === tok && $('sl-player') === box; }
+    var p0 = st().pos[id];
+    if (p0 >= 10) setHtml('sl-resume', '<button class="btn primary block" data-act="slresume" data-t="' + p0 + '" style="margin-bottom:.6rem">Reprendre à ' + esc(fmtDur(p0)) + '</button>');
+    function msgs(extra) {
+      var h = fails.length ? '<div class="notice">' + esc(fails.join(' ')) + '</div>' : '';
+      return h + (extra || '');
+    }
+    function run(i) {
+      if (!alive()) return;
+      if (i >= steps.length) {
+        box.innerHTML = '<div class="sl-fail"><b>Cette vidéo ne peut pas être lue ici.</b></div>';
+        setHtml('sl-pmsg', msgs('<p class="small muted">Touchez « Ouvrir dans YouTube » en bas de la page.</p>')); return;
+      }
+      steps[i](box, id, tok).then(function (kind) {
+        if (!alive()) return;
+        setHtml('sl-pmsg', msgs(kind === 'cadre' ? '<p class="small muted">Lecteur YouTube : il peut y avoir de la pub.</p>' : ''));
+      }, function (e) { if (!alive()) return; if (e && e.user) fails.push(e.user); run(i + 1); });
+    }
+    run(0);
+    if (!findVideo(id) && !VL.loaded) S.liste({}).then(function (r) { if (!VL.loaded) { VL.videos = r.videos; VL.source = r.source; VL.t = r.t || 0; VL.suite = r.suite; VL.loaded = true; VL.at = Date.now(); } fillInfo(id); }, function () {});
+  }
+  T.act.slresume = function (el) {
+    var t = parseInt(el.getAttribute('data-t'), 10) || 0;
+    if (CUR.vid) { try { CUR.vid.currentTime = t; var pr = CUR.vid.play(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {} }
+    else if (CUR.frame) { var b = $('sl-player'); if (b) b.innerHTML = frameHtml(CUR.id, t); }
+    setHtml('sl-resume', '');
+  };
+
+  /* ---------- Favoris, listes, notes ---------- */
+  T.act.slfav = function (el) {
+    var id = el.getAttribute('data-id'), o = st(), i = o.fav.indexOf(id);
+    if (i >= 0) { o.fav.splice(i, 1); T.toast('Retirée de vos favoris.', 1800, true); } else { o.fav.push(id); remember(vidOf(id)); T.toast('Ajoutée à vos favoris.', 1800, true); }
+    save(); refreshActions(id);
+  };
+  function listByName(nom) { var n = T.norm(nom); return st().listes.filter(function (l) { return T.norm(l.nom) === n; })[0] || null; }
+  function rangerHtml(id) {
+    var o = st(), h = '';
+    if (o.listes.length) h += '<p class="small muted">Touchez une liste pour y ranger la vidéo, ou pour l\'en retirer.</p><div class="chips">' + o.listes.map(function (l) {
+      var on = l.ids.indexOf(id) >= 0; return '<button type="button" class="chip' + (on ? ' on' : '') + '" data-act="sltogl" data-lid="' + esc(l.id) + '" data-id="' + esc(id) + '" aria-pressed="' + on + '">' + esc(l.nom) + '</button>';
+    }).join('') + '</div>';
+    else h += '<p>Vous n\'avez pas encore de liste. Créez-en une, par exemple « À faire au printemps ».</p>';
+    h += '<label class="lbl" for="sl-newl">Nouvelle liste</label><input id="sl-newl" class="field" type="text" maxlength="40" placeholder="Nom de la liste" autocomplete="off">' +
+      '<button class="btn block" style="margin-top:.5rem" data-act="slnewl" data-id="' + esc(id) + '">Créer la liste et y ranger la vidéo</button>';
+    return h;
+  }
+  T.act.slranger = function (el) {
+    var id = el.getAttribute('data-id');
+    RG = { id: id, m: T.modal({ title: 'Ranger dans une liste', html: rangerHtml(id), buttons: [{ label: 'Fermer', primary: true }], onClose: function () { RG = null; refreshActions(id); } }) };
+  };
+  T.act.sltogl = function (el) {
+    var id = el.getAttribute('data-id'), lid = el.getAttribute('data-lid'), l = st().listes.filter(function (x) { return x.id === lid; })[0]; if (!l) return;
+    var i = l.ids.indexOf(id); if (i >= 0) l.ids.splice(i, 1); else { l.ids.push(id); remember(vidOf(id)); }
+    save(); if (RG && RG.m) RG.m.setBody(rangerHtml(id));
+  };
+  T.act.slnewl = function (el) {
+    var id = el.getAttribute('data-id'), inp = $('sl-newl'), nom = clip(inp ? inp.value : '', 40).trim();
+    if (!nom) { T.toast('Écrivez le nom de la liste.', 2600); if (inp) inp.focus(); return; }
+    var l = listByName(nom), o = st();
+    if (!l) { l = { id: T.uid(), nom: nom, ids: [] }; o.listes.push(l); }
+    if (l.ids.indexOf(id) < 0) { l.ids.push(id); remember(vidOf(id)); }
+    save(); if (RG && RG.m) RG.m.setBody(rangerHtml(id));
+  };
+  T.act.slnoteadd = function (el) {
+    var id = el.getAttribute('data-id'), o = st(), n = { id: T.uid(), vid: id, t: Date.now(), texte: '' };
+    o.notes.push(n); remember(vidOf(id)); refreshActions(id);
+    var ta = $('sl-n-' + n.id); if (ta) { try { ta.focus(); ta.scrollIntoView({ block: 'center' }); } catch (e) {} }
+  };
+  T.input.slnote = function (el) {
+    var nid = el.getAttribute('data-nid'), n = st().notes.filter(function (x) { return x.id === nid; })[0]; if (!n) return;
+    n.texte = clip(el.value, 2000); scheduleSave();
+    var s = $('sl-ns-' + nid); if (s) s.textContent = 'Gardée automatiquement.';
+  };
+  T.act.slnotedel = function (el) {
+    var nid = el.getAttribute('data-nid'), n = st().notes.filter(function (x) { return x.id === nid; })[0]; if (!n) return;
+    function go() { var o = st(); o.notes = o.notes.filter(function (x) { return x.id !== nid; }); save(); refreshActions(n.vid); if ($('sl-nl')) drawNotes(); }
+    if (!n.texte.trim()) { go(); return; }
+    T.confirm('Supprimer cette note ?', 'La note sera effacée de ce téléphone.', 'Supprimer', go, true);
+  };
+
+  /* ---------- Enregistrer sur le téléphone ---------- */
+  var NOUVELLE = 'Disponible avec la nouvelle version de l\'application.';
+  function updProg(id) {
+    var d = DL[id]; if (!d || CUR.id !== id) return;
+    var a = $('sl-pct'), b = $('sl-bar'); if (a) a.textContent = d.pct + ' %'; if (b) b.style.width = d.pct + '%';
+  }
+  S.download = function (id) {
+    if (!has('telecharger')) { T.toast(NOUVELLE, 4000); return Promise.resolve(false); }
+    if (DL[id]) return Promise.resolve(false);
+    if (isOffline()) { T.toast('Il faut internet pour enregistrer la vidéo.', 3200); return Promise.resolve(false); }
+    remember(vidOf(id)); DL[id] = { pct: 0 }; refreshActions(id);
+    var handle = null, over = false, P = S.plugin();
+    try {
+      if (typeof P.addListener === 'function') {
+        Promise.resolve(P.addListener('progression', function (e) {
+          if (!e || e.id !== id || !DL[id]) return;
+          var p = Math.max(0, Math.min(100, Math.round(+e.pourcent || 0))); DL[id].pct = p; updProg(id);
+        })).then(function (h) { handle = h; if (over && h && h.remove) h.remove(); }, function () {});
+      }
+    } catch (e) {}
+    function end() { over = true; delete DL[id]; try { if (handle && handle.remove) handle.remove(); } catch (e) {} refreshActions(id); }
+    return Promise.resolve().then(function () { return P.telecharger({ id: id }); }).then(function (r) {
+      if (!r || typeof r.chemin !== 'string' || !r.chemin) throw new Error('chemin absent');
+      st().dl[id] = { chemin: r.chemin, taille: +r.taille || 0, t: Date.now() }; save();
+      end(); T.toast('Vidéo enregistrée sur le téléphone.', 2800); return true;
+    }, function () { end(); T.toast('L\'enregistrement n\'a pas pu se faire. Vérifiez la connexion et la place libre sur le téléphone.', 5000); return false; });
+  };
+  S.removeDl = function (id) {
+    if (!has('supprimer')) { T.toast(NOUVELLE, 4000); return Promise.resolve(false); }
+    var d = st().dl[id];
+    return call('supprimer', { id: id, chemin: d ? d.chemin : '' }, 20000).then(function () { delete st().dl[id]; save(); return true; }, function () { T.toast('La suppression n\'a pas pu se faire.', 3200); return false; });
+  };
+  T.act.sltel = function (el) { S.download(el.getAttribute('data-id')); };
+  T.act.sltelrm = function (el) {
+    var id = el.getAttribute('data-id');
+    T.confirm('Supprimer du téléphone ?', 'La vidéo enregistrée sera effacée de ce téléphone pour libérer de la place. Vous pourrez la revoir avec internet.', 'Supprimer', function () { S.removeDl(id).then(function (ok) { if (ok) { refreshActions(id); if ($('sl-tel')) T.render(true); T.toast('Vidéo supprimée du téléphone.', 2400); } }); }, true);
+  };
+  S.syncDl = function () {
+    if (!has('liste')) return Promise.resolve(false);
+    return call('liste', {}, 15000).then(function (r) {
+      var arr = Array.isArray(r) ? r : (r && r.videos); if (!Array.isArray(arr)) return false;
+      var o = st(), ch = false;
+      arr.forEach(function (x) {
+        if (!x || !validId(x.id) || typeof x.chemin !== 'string' || !x.chemin) return;
+        var cur = o.dl[x.id], sz = +x.taille || (cur && cur.taille) || 0;
+        if (!cur || cur.chemin !== x.chemin || cur.taille !== sz) { o.dl[x.id] = { chemin: x.chemin, taille: sz, t: (cur && cur.t) || Date.now() }; if (x.titre) remember(x); ch = true; }
+      });
+      if (ch) save(); return ch;
+    }, function () { return false; });
+  };
+
+  /* =================================================================
+     Mes enregistrements
+     ================================================================= */
+  var MES = { sort: 'date', lsort: 'ordre', nq: '' };
+  var TABS = [['', 'Favoris'], ['listes', 'Mes listes'], ['notes', 'Mes notes'], ['tel', 'Sur le téléphone'], ['vues', 'Déjà vues']];
+  function tabsHtml(cur) {
+    return '<nav class="chips" aria-label="Mes enregistrements">' + TABS.map(function (t) {
+      return '<a class="chip sl-tab' + (cur === t[0] ? ' on' : '') + '" href="#/silence/mes' + (t[0] ? '/' + t[0] : '') + '"' + (cur === t[0] ? ' aria-current="page"' : '') + '>' + esc(t[1]) + '</a>';
+    }).join('') + '</nav>';
+  }
+  function sortChips(cur) { return chipsSort('slsortmes', cur, [['date', 'Par date'], ['nom', 'Par nom']]); }
+  function empty(t) { return '<div class="card"><p>' + esc(t) + '</p></div>'; }
+  function drawNotes() {
+    var box = $('sl-nl'); if (!box) return;
+    var words = T.norm(MES.nq).split(' ').filter(Boolean), l = st().notes.filter(function (n) { return n.texte.trim(); }).map(function (n) { return { n: n, v: vidOf(n.vid) }; });
+    if (words.length) l = l.filter(function (x) { var t = T.norm(x.n.texte + ' ' + x.v.titre); return words.every(function (w) { return t.indexOf(w) >= 0; }); });
+    l.sort(function (a, b) { if (MES.sort === 'nom') { var r = byName(a.v, b.v); return r || (b.n.t - a.n.t); } return b.n.t - a.n.t; });
+    var h = '';
+    if (!l.length) h = empty(words.length ? 'Aucune note ne correspond à votre recherche.' : 'Vous n\'avez pas encore de note. Ouvrez une vidéo et touchez « Ma note ».');
+    l.forEach(function (x) {
+      h += '<div class="card"><h3><a href="#/silence/v/' + esc(x.v.id) + '">' + esc(x.v.titre) + '</a></h3><p class="small muted">Note du ' + esc(fmtDate(x.n.t)) + '</p><p class="sl-ntxt">' + esc(x.n.texte) + '</p><a class="btn block" href="#/silence/v/' + esc(x.v.id) + '">Voir la vidéo</a></div>';
+    });
+    box.innerHTML = h;
+  }
+  T.input.slnq = function (el) { MES.nq = el.value; drawNotes(); };
+  T.route(/^\/silence\/mes(?:\/(listes|notes|tel|vues))?$/, 'accueil', function (m) {
+    var tab = m[1] || '', o = st(), h = '<div class="hero"><h2>Mes enregistrements</h2><p>Tout ce que vous avez gardé, rien que pour vous.</p></div>' + tabsHtml(tab), after = null, ids;
+    if (tab === '') {
+      h += '<h2 class="sect">Mes favoris</h2>';
+      if (!o.fav.length) h += empty('Aucun favori pour le moment. Ouvrez une vidéo et touchez « Ajouter à mes favoris ».');
+      else {
+        h += sortChips(MES.sort);
+        sortList(o.fav.map(vidOf), MES.sort).forEach(function (v) { h += '<div class="sl-wrap">' + rowHtml(v) + '<button class="btn block" data-act="slfavrm" data-id="' + esc(v.id) + '" aria-label="Retirer des favoris : ' + esc(v.titre) + '">Retirer des favoris</button></div>'; });
+      }
+    } else if (tab === 'listes') {
+      h += '<h2 class="sect">Mes listes</h2><button class="btn primary block" data-act="slnewlist">Créer une liste</button>';
+      if (!o.listes.length) h += empty('Vous n\'avez pas encore de liste. Par exemple : « À faire au printemps ».');
+      else h += sortChips(MES.sort) + '<div>' + (MES.sort === 'nom' ? sortList(o.listes.map(function (l) { return { id: l.id, titre: l.nom, date: '', n: l.ids.length }; }), 'nom') : o.listes.map(function (l) { return { id: l.id, titre: l.nom, n: l.ids.length }; }).reverse()).map(function (l) {
+        return '<a class="item" href="#/silence/mes/liste/' + esc(l.id) + '"><b>' + esc(l.titre) + '</b><i>' + l.n + (l.n > 1 ? ' vidéos' : ' vidéo') + '</i></a>';
+      }).join('') + '</div>';
+    } else if (tab === 'notes') {
+      h += '<h2 class="sect">Mes notes</h2><label class="lbl" for="sl-nq" style="margin-top:0">Chercher dans mes notes</label><input id="sl-nq" class="field" type="search" value="' + esc(MES.nq) + '" placeholder="Un mot d\'une note ou d\'un titre" autocomplete="off" data-input="slnq">' + sortChips(MES.sort) + '<div id="sl-nl"></div>';
+      after = drawNotes;
+    } else if (tab === 'tel') {
+      ids = Object.keys(o.dl); var tot = 0; ids.forEach(function (id) { tot += +o.dl[id].taille || 0; });
+      h += '<h2 class="sect" id="sl-tel">Sur le téléphone</h2>';
+      if (!ids.length) h += empty('Aucune vidéo enregistrée. Ouvrez une vidéo et touchez « Enregistrer pour regarder sans internet ».' + (S.natif() ? '' : ' ' + NOUVELLE));
+      else {
+        h += '<div class="card"><p style="margin:0"><b>' + ids.length + (ids.length > 1 ? ' vidéos' : ' vidéo') + '</b> sur le téléphone, ' + esc(fmtSize(tot)) + ' au total.</p></div>' + sortChips(MES.sort);
+        var arr = ids.map(vidOf);
+        if (MES.sort === 'nom') arr = sortList(arr, 'nom'); else arr.sort(function (a, b) { return (o.dl[b.id].t || 0) - (o.dl[a.id].t || 0); });
+        arr.forEach(function (v) { h += '<div class="sl-wrap">' + rowHtml(v, fmtSize(o.dl[v.id].taille)) + '<button class="btn danger block" data-act="sltelrm" data-id="' + esc(v.id) + '" aria-label="Supprimer du téléphone : ' + esc(v.titre) + '">Supprimer du téléphone</button></div>'; });
+        h += '<button class="btn danger block" data-act="sltelall">Tout supprimer du téléphone</button>';
+      }
+      after = function () { S.syncDl().then(function (ch) { if (ch && $('sl-tel')) T.render(true); }); };
+    } else {
+      h += '<h2 class="sect">Déjà vues</h2>';
+      if (!o.hist.length) h += empty('Vous n\'avez encore rien regardé ici.');
+      else {
+        h += sortChips(MES.sort);
+        var hv = o.hist.map(function (x) { var v = vidOf(x.id); v.vue = x.t; return v; });
+        if (MES.sort === 'nom') hv = sortList(hv, 'nom'); else hv.sort(function (a, b) { return b.vue - a.vue; });
+        hv.forEach(function (v) { h += rowHtml(v, v.vue ? 'Vue le ' + fmtDate(v.vue) : ''); });
+        h += '<button class="btn danger block" data-act="slhistclear">Effacer la liste des vidéos vues</button>';
+      }
+    }
+    return { title: 'Mes enregistrements', html: h, after: after };
+  });
+  T.act.slsortmes = function (el) { MES.sort = el.getAttribute('data-v') === 'nom' ? 'nom' : 'date'; T.render(true); };
+  T.act.slfavrm = function (el) { var o = st(), id = el.getAttribute('data-id'); o.fav = o.fav.filter(function (x) { return x !== id; }); save(); T.render(true); };
+  T.act.sltelall = function () {
+    var ids = Object.keys(st().dl);
+    T.confirm('Tout supprimer du téléphone ?', 'Les ' + ids.length + ' vidéo' + (ids.length > 1 ? 's' : '') + ' enregistrée' + (ids.length > 1 ? 's' : '') + ' seront effacées de ce téléphone. Vos favoris, listes et notes restent.', 'Tout supprimer', function () {
+      var n = 0, chain = Promise.resolve();
+      ids.forEach(function (id) { chain = chain.then(function () { return S.removeDl(id); }).then(function (ok) { if (ok) n++; }); });
+      chain.then(function () { T.render(true); if (n) T.toast(n + (n > 1 ? ' vidéos supprimées' : ' vidéo supprimée') + ' du téléphone.', 2800); });
+    }, true);
+  };
+  T.act.slhistclear = function () {
+    T.confirm('Effacer cette liste ?', 'La liste des vidéos que vous avez regardées sera vidée. Vos favoris, listes et notes restent.', 'Effacer', function () { st().hist = []; seenDone = {}; save(); T.render(true); }, true);
+  };
+
+  /* ---------- Mes listes : création, détail, renommer, supprimer, ordre ---------- */
+  function askName(title, initial, okLabel, cb) {
+    T.modal({
+      title: title, focus: true, html: '<label class="lbl" for="sl-nm">Nom de la liste</label><input id="sl-nm" class="field" type="text" maxlength="40" autocomplete="off" value="' + esc(initial || '') + '">',
+      buttons: [{ label: 'Annuler' }, { label: okLabel, primary: true, onClick: function () {
+        var inp = $('sl-nm'), v = clip(inp ? inp.value : '', 40).trim();
+        if (!v) { T.toast('Écrivez un nom.', 2600); return false; }
+        return cb(v) === false ? false : undefined;
+      } }]
+    });
+  }
+  T.act.slnewlist = function () {
+    askName('Nouvelle liste', '', 'Créer', function (nom) {
+      if (listByName(nom)) { T.toast('Cette liste existe déjà.', 2800); return false; }
+      var l = { id: T.uid(), nom: nom, ids: [] }; st().listes.push(l); save(); location.hash = '#/silence/mes/liste/' + l.id;
+    });
+  };
+  function getList(id) { return st().listes.filter(function (l) { return l.id === id; })[0] || null; }
+  T.route(/^\/silence\/mes\/liste\/([A-Za-z0-9]+)$/, 'accueil', function (m) {
+    var l = getList(m[1]);
+    if (!l) return { title: 'Ma liste', html: '<div class="notice warn">Cette liste n\'existe plus. <a href="#/silence/mes/listes">Retour à mes listes</a></div>' };
+    var h = '<div class="hero"><h2>' + esc(l.nom) + '</h2><p>' + l.ids.length + (l.ids.length > 1 ? ' vidéos' : ' vidéo') + '</p></div>';
+    h += '<div class="row" style="margin-bottom:.6rem"><button class="btn grow" data-act="slrename" data-lid="' + esc(l.id) + '">Renommer la liste</button><button class="btn danger grow" data-act="sldellist" data-lid="' + esc(l.id) + '">Supprimer la liste</button></div>';
+    if (!l.ids.length) h += empty('Cette liste est vide. Ouvrez une vidéo et touchez « Ranger dans une liste… ».');
+    else {
+      h += chipsSort('slsortl', MES.lsort, [['ordre', 'Mon ordre'], ['date', 'Par date'], ['nom', 'Par nom']]);
+      var vs = sortList(l.ids.map(vidOf), MES.lsort);
+      vs.forEach(function (v, i) {
+        h += '<div class="sl-wrap">' + rowHtml(v) + '<div class="sl-arrows">';
+        if (MES.lsort === 'ordre') h += '<button class="btn" data-act="slmove" data-d="-1" data-lid="' + esc(l.id) + '" data-id="' + esc(v.id) + '"' + (i === 0 ? ' disabled' : '') + ' aria-label="Monter : ' + esc(v.titre) + '">Monter</button><button class="btn" data-act="slmove" data-d="1" data-lid="' + esc(l.id) + '" data-id="' + esc(v.id) + '"' + (i === vs.length - 1 ? ' disabled' : '') + ' aria-label="Descendre : ' + esc(v.titre) + '">Descendre</button>';
+        h += '<button class="btn" data-act="slunlist" data-lid="' + esc(l.id) + '" data-id="' + esc(v.id) + '" aria-label="Retirer de la liste : ' + esc(v.titre) + '">Retirer de la liste</button></div></div>';
+      });
+    }
+    return { title: 'Ma liste', html: h + '<a class="btn block" href="#/silence/mes/listes">Retour à mes listes</a>' };
+  });
+  T.act.slsortl = function (el) { var v = el.getAttribute('data-v'); MES.lsort = (v === 'date' || v === 'nom') ? v : 'ordre'; T.render(true); };
+  T.act.slmove = function (el) {
+    var l = getList(el.getAttribute('data-lid')), id = el.getAttribute('data-id'), d = parseInt(el.getAttribute('data-d'), 10) || 0; if (!l) return;
+    var i = l.ids.indexOf(id), j = i + d; if (i < 0 || j < 0 || j >= l.ids.length) return;
+    l.ids[i] = l.ids[j]; l.ids[j] = id; save(); T.render(true);
+  };
+  T.act.slunlist = function (el) { var l = getList(el.getAttribute('data-lid')), id = el.getAttribute('data-id'); if (!l) return; l.ids = l.ids.filter(function (x) { return x !== id; }); save(); T.render(true); };
+  T.act.slrename = function (el) {
+    var l = getList(el.getAttribute('data-lid')); if (!l) return;
+    askName('Renommer la liste', l.nom, 'Renommer', function (nom) {
+      var other = listByName(nom); if (other && other !== l) { T.toast('Une liste porte déjà ce nom.', 2800); return false; }
+      l.nom = nom; save(); T.render(true);
+    });
+  };
+  T.act.sldellist = function (el) {
+    var l = getList(el.getAttribute('data-lid')); if (!l) return;
+    T.confirm('Supprimer cette liste ?', 'La liste « ' + l.nom + ' » sera supprimée. Les vidéos ne sont pas effacées.', 'Supprimer', function () { var o = st(); o.listes = o.listes.filter(function (x) { return x !== l; }); save(); location.hash = '#/silence/mes/listes'; }, true);
+  };
+
+  /* =================================================================
+     Revoir, présentation, liens
+     ================================================================= */
+  T.route(/^\/silence\/revoir$/, 'accueil', function () {
+    var h = '<div class="hero"><h2>Revoir les émissions</h2><p>Les émissions complètes se regardent sur le site de France Télévisions.</p></div>';
+    h += '<div class="card"><h3>Pour les grands</h3><p>Les émissions de la chaîne France 5, à voir ou à revoir.</p>' + ext(URL_FRANCETV, 'Revoir les émissions sur France.tv', 'btn primary block') + '</div>';
+    h += '<div class="card"><h3>Pour les enfants</h3><p>La version « junior » est faite pour les 7 à 10 ans. Elle se trouve sur Lumni. Une fois sur le site, cherchez « Silence, ça pousse junior ».</p>' + ext(URL_LUMNI, 'Version pour les enfants sur Lumni', 'btn block') + '</div>';
+    h += '<div class="card"><h3>À quelle heure ?</h3><p>D\'après les communiqués de France Télévisions, l\'émission passe le samedi sur France 5. Les horaires changent d\'une saison à l\'autre : consultez le programme de France 5.</p></div>';
+    h += '<p class="small muted">Les liens s\'ouvrent dans une autre fenêtre et demandent une connexion.</p>';
+    return { title: 'Revoir les émissions', html: h };
+  });
+
+  var SOURCES = [
+    ['Sud Radio : « Stéphane Marie célèbre les vingt ans de Silence ça pousse sur France 5 »', 'https://www.sudradio.fr/medias/stephane-marie-celebre-les-vingt-ans-de-silence-ca-pousse-sur-france-5'],
+    ['Entretien avec Stéphane Marie, magazine « En vert & Avec vous » n° 30 (novembre 2021)', 'https://www.lesentreprisesdupaysage.fr/content/uploads/2021/12/evav30_tireapart_grandtemoin_stephanemarie.pdf'],
+    ['France Télévisions, communiqué de presse du 14 avril 2020', 'https://www.francetvpro.fr/contenu-de-presse/181830'],
+    ['France Télévisions, communiqué de presse du 10 février 2021 (version junior)', 'https://www.francetvpro.fr/contenu-de-presse/9067706'],
+    ['France Télévisions, communiqué de presse du 3 mars 2021 (magazine)', 'https://www.francetvpro.fr/contenu-de-presse/9833278'],
+    ['France Télévisions, communiqué de presse du 25 avril 2022 (magazine et livres)', 'https://www.francetvpro.fr/contenu-de-presse/29468421'],
+    ['France Télévisions, communiqué de presse du 6 mars 2023', 'https://www.francetvpro.fr/contenu-de-presse/49458741'],
+    ['France Télévisions, communiqué de presse du 22 avril 2025', 'https://www.francetvpro.fr/contenu-de-presse/72422587'],
+    ['CB News : lancement du magazine « Silence ça pousse ! » par Burda', 'https://www.cbnews.fr/node/59096'],
+    ['Librairie Mollat : « Les cahiers Silence, ça pousse » (éditions Marabout)', 'https://mollat.com/selections-de-livre/las-cahiers-silence-ca-pousse-la-collection-ideale-pour-debuter-au-jardin']
+  ];
+  T.route(/^\/silence\/emission$/, 'accueil', function () {
+    var h = '<div class="hero"><h2>L\'émission</h2><p>Un rendez-vous de jardinage sur France 5.</p></div>';
+    h += '<div class="card"><h3>Depuis quand ?</h3><p>« Silence, ça pousse ! » existe depuis 1998. C\'est un magazine de jardinage diffusé sur France 5.</p></div>';
+    h += '<div class="card"><h3>Qui présente ?</h3><p>Stéphane Marie présente l\'émission. Dans les communiqués récents de France Télévisions, il est accompagné de Carole Tolila.</p></div>';
+    h += '<div class="card"><h3>Le principe</h3><p>L\'émission plonge dans le monde des plantes. On y trouve des conseils pour embellir un jardin, une terrasse ou un balcon.</p><p>La séquence « Pas de panique » montre Stéphane Marie chez des particuliers, pour les aider à réaménager leur espace vert.</p></div>';
+    h += '<div class="card"><h3>La version pour les enfants</h3><p>« Silence, ça pousse, junior ! » s\'adresse aux enfants de 7 à 10 ans. Ce sont de petits épisodes de 3 minutes, liés aux programmes scolaires du CE2, du CM1 et du CM2. On les trouve sur Lumni.</p></div>';
+    h += '<div class="card"><h3>Le magazine</h3><p>Un magazine en papier porte le nom de l\'émission. Il est édité par Burda et sort tous les deux mois en kiosque. Le premier numéro est paru en mars 2021.</p></div>';
+    h += '<div class="card"><h3>Les livres</h3><p>Les éditions Marabout publient « Les cahiers Silence, ça pousse ! ». Ce sont des guides pratiques avec les conseils de Stéphane Marie : tailler, faire un potager, créer un jardin de curé, transformer une terrasse en jardin…</p></div>';
+    h += '<div class="card"><h3>Sources</h3><p class="small muted">Ces informations viennent de ces pages, écrites par d\'autres. Les liens s\'ouvrent dans une autre fenêtre et demandent une connexion.</p><ul class="sl-src">' + SOURCES.map(function (s) { return '<li>' + ext(s[1], esc(s[0]), 'sl-srclink') + '</li>'; }).join('') + '</ul></div>';
+    h += '<p class="sl-fan">Section non officielle, faite par un fan. L\'émission appartient à France Télévisions.</p>';
+    return { title: 'L\'émission', html: h };
+  });
+
+  T.route(/^\/silence\/liens$/, 'accueil', function () {
+    var h = '<div class="hero"><h2>Liens officiels</h2><p>Les adresses de l\'émission, vérifiées.</p></div>';
+    h += '<a class="item" href="' + URL_CHAINE + '" target="_blank" rel="noopener noreferrer" data-act="slopen"><b>La chaîne YouTube</b><i>« Silence, ça pousse ! - France Télévisions »</i></a>';
+    h += '<a class="item" href="' + URL_FRANCETV + '" target="_blank" rel="noopener noreferrer" data-act="slopen"><b>La page de l\'émission sur France.tv</b><i>Pour revoir les émissions</i></a>';
+    h += '<a class="item" href="' + URL_LUMNI + '" target="_blank" rel="noopener noreferrer" data-act="slopen"><b>Lumni</b><i>La version pour les enfants (cherchez « Silence, ça pousse junior »)</i></a>';
+    h += '<a class="item" href="https://www.francetvpro.fr/" target="_blank" rel="noopener noreferrer" data-act="slopen"><b>France Télévisions, espace presse</b><i>Les communiqués sur l\'émission</i></a>';
+    h += '<div class="card"><h3>Le magazine et les livres</h3><p>Le magazine (Burda) se trouve en kiosque. Les livres (éditions Marabout) se trouvent en librairie.</p></div>';
+    h += '<p class="small muted">Les liens s\'ouvrent dans une autre fenêtre et demandent une connexion.</p>';
+    return { title: 'Liens officiels', html: h };
+  });
+
+  /* =================================================================
+     Export / import avec le dossier « Mon jardin »
+     ================================================================= */
+  S.exportData = function () {
+    var o = st(), notes = o.notes.filter(function (n) { return n.texte.trim(); }), ids = {};
+    o.fav.forEach(function (i) { ids[i] = 1; }); o.listes.forEach(function (l) { l.ids.forEach(function (i) { ids[i] = 1; }); });
+    notes.forEach(function (n) { ids[n.vid] = 1; }); o.hist.forEach(function (h) { ids[h.id] = 1; }); Object.keys(o.pos).forEach(function (i) { ids[i] = 1; });
+    if (!o.fav.length && !o.listes.length && !notes.length && !o.hist.length && !Object.keys(o.pos).length) return null;
+    var meta = {}; Object.keys(ids).forEach(function (i) { if (o.meta[i]) meta[i] = o.meta[i]; });
+    return JSON.parse(JSON.stringify({ v: 1, fav: o.fav, listes: o.listes, notes: notes, hist: o.hist, pos: o.pos, meta: meta }));
+  };
+  /* Ajoute sans rien effacer ; rend le nombre d'éléments ajoutés. */
+  S.importData = function (d) {
+    if (!isObj(d)) return 0;
+    var o = st(), n = 0;
+    (Array.isArray(d.fav) ? d.fav : []).slice(0, 2000).forEach(function (id) { if (validId(id) && o.fav.indexOf(id) < 0) { o.fav.push(id); n++; } });
+    (Array.isArray(d.listes) ? d.listes : []).slice(0, 100).forEach(function (l) {
+      if (!isObj(l) || typeof l.nom !== 'string' || !l.nom.trim()) return;
+      var mine = (typeof l.id === 'string' && getList(l.id)) || listByName(l.nom);
+      if (!mine) { mine = { id: typeof l.id === 'string' && l.id ? clip(l.id, 40) : T.uid(), nom: clip(l.nom, 40), ids: [] }; o.listes.push(mine); n++; }
+      (Array.isArray(l.ids) ? l.ids : []).slice(0, 2000).forEach(function (id) { if (validId(id) && mine.ids.indexOf(id) < 0) { mine.ids.push(id); n++; } });
+    });
+    var have = {}; o.notes.forEach(function (x) { have[x.id] = 1; });
+    (Array.isArray(d.notes) ? d.notes : []).slice(0, 2000).forEach(function (x) {
+      if (!isObj(x) || typeof x.id !== 'string' || !x.id || have[x.id] || !validId(x.vid) || typeof x.texte !== 'string' || !x.texte.trim()) return;
+      have[x.id] = 1; o.notes.push({ id: clip(x.id, 40), vid: x.vid, t: +x.t || Date.now(), texte: clip(x.texte, 2000) }); n++;
+    });
+    var hh = {}; o.hist.forEach(function (x) { hh[x.id] = 1; });
+    (Array.isArray(d.hist) ? d.hist : []).slice(0, 200).forEach(function (x) { if (isObj(x) && validId(x.id) && !hh[x.id] && o.hist.length < 200) { hh[x.id] = 1; o.hist.push({ id: x.id, t: +x.t || 0 }); n++; } });
+    if (isObj(d.pos)) Object.keys(d.pos).slice(0, 2000).forEach(function (id) { if (validId(id) && !o.pos[id] && +d.pos[id] > 0) { o.pos[id] = Math.floor(+d.pos[id]); n++; } });
+    if (isObj(d.meta)) Object.keys(d.meta).slice(0, 3000).forEach(function (id) { var m = d.meta[id]; if (validId(id) && isObj(m) && !o.meta[id]) o.meta[id] = { titre: clip(m.titre || '', 200), date: normDate(m.date), duree: toSec(m.duree) }; });
+    return n;
+  };
+  S.snapshot = function () { return JSON.stringify(T.store.s.silence == null ? null : T.store.s.silence); };
+  S.restore = function (json) { T.store.s.silence = JSON.parse(json); cleanedFor = null; };
+})();
