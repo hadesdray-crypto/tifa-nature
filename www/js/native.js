@@ -13,8 +13,11 @@
   N.build = 0; N.nativeVersion = '';
 
   /* ---------- Réseau ---------- */
+  /* Le module net.js (chargé juste après) prend la main : T.native.online devient « internet utilisable maintenant »
+     (connexion réelle ET pas de mode hors connexion choisi). Ces lignes ne servent que de repli. */
   N.online = (typeof navigator.onLine === 'boolean') ? navigator.onLine : true;
   N.checkOnline = function () {
+    if (T.net && T.net.refresh) return T.net.refresh();
     return new Promise(function (resolve) {
       var P = N.P.Network;
       if (N.isNative && P) {
@@ -22,8 +25,8 @@
       } else resolve(N.online = navigator.onLine !== false);
     });
   };
-  window.addEventListener('online', function () { N.online = true; });
-  window.addEventListener('offline', function () { N.online = false; });
+  window.addEventListener('online', function () { if (!T.net) N.online = true; });
+  window.addEventListener('offline', function () { if (!T.net) N.online = false; });
 
   /* ---------- Photo : appareil photo / galerie, avec repli sur le sélecteur de fichier ---------- */
   N.photo = function (source) {

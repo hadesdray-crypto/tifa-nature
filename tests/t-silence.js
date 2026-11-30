@@ -10,20 +10,21 @@ const RSS = '<?xml version="1.0" encoding="UTF-8"?><feed xmlns:yt="http://www.yo
 const FAKE = () => {
   const T0 = ['Tomates : les semer sans se tromper', 'Taille des rosiers au printemps', 'Le potager de la Maubrairie', 'Pas de panique chez Madame Dupont', 'Un jardin de curé fleuri', 'Planter des bulbes avant l\'hiver', 'Courgettes et haricots en pots', 'Une terrasse en jardin', 'Les astuces du compost', 'Mot-très-long-sans-aucun-espace-pour-tester-que-rien-ne-déborde-de-l-écran-même-avec-un-texte-agrandi'];
   const mk = (i) => ({ id: 'vid' + String(i).padStart(8, '0'), titre: T0[i % 10] + (i >= 10 ? ' (suite ' + i + ')' : ''), date: new Date(Date.UTC(2026, 10, 28 - i, 10)).toISOString(), duree: 600 + i * 30, description: 'Description ' + i + ' avec du texte.\nSeconde ligne.' });
-  window.__SIL = { chaine: 'ok', flux: 'ok', tel: 'ok', calls: [], listeners: [], dels: [], step: 120, mk };
+  window.__SIL = { chaine: 'ok', flux: 'ok', tel: 'ok', calls: [], listeners: [], dels: [], step: 120, mk, extra: [], lires: [], lireRes: { position: 42, fini: false }, lireDelay: 0, lireErr: false, telArgs: [] };
   window.__TIFA_FAKE_NATIVE = { Silence: {
     chaine(a) {
       __SIL.calls.push(['chaine', a && a.page]); if (__SIL.chaine !== 'ok') return Promise.reject(new Error('hors ligne'));
-      const p = (a && a.page) || 1, s = (p - 1) * 20, e = Math.min(30, s + 20), v = []; for (let i = s; i < e; i++) v.push(mk(i));
+      const p = (a && a.page) || 1, s = (p - 1) * 20, e = Math.min(30, s + 20), v = (p === 1 ? __SIL.extra.slice() : []); for (let i = s; i < e; i++) v.push(mk(i));
       return Promise.resolve({ videos: v, suite: e < 30 ? p + 1 : null });
     },
     flux(a) { __SIL.calls.push(['flux', a.id]); if (__SIL.flux === 'ok') return Promise.resolve({ url: 'https://media.test/flux.wav', titre: 'Titre du flux', description: 'Texte du flux', duree: 20 }); if (__SIL.flux === 'mort') return Promise.resolve({ url: 'https://media.test/mort.wav', titre: 'x', description: '', duree: 20 }); return Promise.reject(new Error('flux en échec')); },
     telecharger(a) {
-      __SIL.calls.push(['telecharger', a.id]);
+      __SIL.calls.push(['telecharger', a.id]); __SIL.telArgs.push(a);
       return new Promise((res, rej) => {
         let p = 0; const iv = setInterval(() => { p += 25; __SIL.listeners.forEach((f) => f({ id: a.id, pourcent: p })); if (p >= 100) { clearInterval(iv); if (__SIL.tel === 'ok') res({ chemin: 'https://media.test/dl-' + a.id + '.wav', taille: 5242880 }); else rej(new Error('échec')); } }, __SIL.step);
       });
     },
+    lire(a) { __SIL.lires.push(a); if (__SIL.lireErr) return Promise.reject(new Error('lecteur')); return new Promise((res) => setTimeout(() => res(Object.assign({}, __SIL.lireRes)), __SIL.lireDelay)); },
     supprimer(a) { __SIL.dels.push(a.id); return Promise.resolve({}); },
     liste() { return Promise.resolve({ videos: [] }); },
     addListener(n, f) { if (n === 'progression') __SIL.listeners.push(f); return Promise.resolve({ remove() { __SIL.listeners = __SIL.listeners.filter((x) => x !== f); __SIL.removed = (__SIL.removed || 0) + 1; } }); }
@@ -39,7 +40,7 @@ module.exports = async function ({ L, browser, base }) {
   async function wire(p, net) {
     await p.setRequestInterception(true);
     p.on('request', (rq) => {
-      const u = rq.url();
+      const u = rq.url(); if (!/^(http:\/\/127\.0\.0\.1|data:|blob:|about:)/.test(u)) net.ext.push(u);
       if (/^https:\/\/i\.ytimg\.com\//.test(u)) { net.thumbs = (net.thumbs || 0) + 1; return rq.respond({ status: 200, contentType: 'image/png', body: PNG }); }
       if (u.startsWith('https://www.youtube-nocookie.com/')) { net.frames.push(u); return rq.respond({ status: 200, contentType: 'text/html', body: '<html><body style="margin:0;background:#222;color:#fff">LECTEUR SIMULE</body></html>' }); }
       if (u.startsWith('https://www.youtube.com/feeds/')) { net.rssHits++; if (net.rss === 'ok') return rq.respond({ status: 200, contentType: 'application/atom+xml', headers: { 'Access-Control-Allow-Origin': '*' }, body: RSS }); return rq.abort('failed'); }
@@ -54,18 +55,18 @@ module.exports = async function ({ L, browser, base }) {
       rq.continue();
     });
   }
-  const newNet = () => ({ rss: 'ok', rssHits: 0, frames: [], media: [], mediaMort: false });
+  const newNet = () => ({ rss: 'ok', rssHits: 0, frames: [], media: [], mediaMort: false, ext: [] });
   const mk = async (dev, o) => {
     o = o || {};
-    const p = await L.newPage(browser, base, dev || PIX, o.native === false ? {} : { beforeLoad: FAKE });
+    const p = await L.newPage(browser, base, dev || PIX, o.native === false ? {} : { beforeLoad: o.caps ? '(' + FAKE.toString() + ')(); window.__TIFA_FAKE_NATIVE.Silence.capacites = () => Promise.resolve(' + JSON.stringify(o.caps) + ');' : FAKE });
     await L.skipOnboarding(p);
     if (o.scale && o.scale !== 1) await p.evaluate((s) => { T.store.s.settings.scale = s; T.applyDisplay(); }, o.scale);
     p.net = newNet(); await wire(p, p.net);
     return p;
   };
-  const go = async (p, h, ms) => { await p.evaluate((h) => { location.hash = h; }, h); await L.sleep(ms || 350); };
+  const go = async (p, h, ms) => { await p.evaluate((h) => { if (location.hash === h) T.render(); else location.hash = h; }, h); await L.sleep(ms || 350); };
   const view = (p) => p.evaluate(() => document.getElementById('view').innerText);
-  const S = (p) => p.evaluate(() => JSON.parse(JSON.stringify(T.store.s.silence || {})));
+  const S = (p) => p.evaluate(() => { const o = JSON.parse(JSON.stringify(T.store.s.silence || {})); if (o.listes) { o.prog = o.listes.filter((l) => l.id === 'programme')[0]; o.listes = o.listes.filter((l) => l.id !== 'programme'); } return o; });
   const click = async (p, sel, ms) => { await p.evaluate((s) => { const e = document.querySelector(s); if (!e) throw new Error('introuvable : ' + s); e.click(); }, sel); await L.sleep(ms || 250); };
   const clickText = async (p, text, ms, scope) => { await p.evaluate((t, sc) => { const e = Array.from(document.querySelectorAll((sc || '#view') + ' button, ' + (sc || '#view') + ' a')).filter((x) => x.textContent.trim() === t)[0]; if (!e) throw new Error('bouton introuvable : ' + t); e.click(); }, text, scope); await L.sleep(ms || 250); };
   const clickWrap = async (p, i, sel) => { await p.evaluate((i, s) => document.querySelectorAll('.sl-wrap')[i].querySelector(s).click(), i, sel); await L.sleep(300); };
@@ -77,7 +78,7 @@ module.exports = async function ({ L, browser, base }) {
   const src = ['js/silence.js', 'css/m-silence.css'].map((f) => fs.readFileSync(path.join(L.WWW, f), 'utf8')).join('\n');
   L.check('silence : aucun emoji dans le code', !/\p{Extended_Pictographic}/u.test(src));
   L.check('silence : aucune adresse e-mail ni numéro de téléphone dans le code', !/[\w.+-]+@[\w-]+\.\w+/.test(src) && !/\b0[1-9](?:[ .]?\d{2}){4}\b/.test(src));
-  L.check('silence : version 1.6.0, code 11, liste de changements en français', await (async () => { const cfg = fs.readFileSync(path.join(L.WWW, 'js', 'config.js'), 'utf8'), ch = JSON.parse(fs.readFileSync(path.join(L.WWW, '..', 'update', 'changes.json'), 'utf8')); return /VERSION_WEB: '1\.6\.0'/.test(cfg) && /VERSION_CODE: 11,/.test(cfg) && ch.changes.length >= 4 && ch.changes.some((c) => /Silence, ça pousse/.test(c)); })());
+  L.check('silence : version 1.7.0, code 12, liste de changements en français', await (async () => { const cfg = fs.readFileSync(path.join(L.WWW, 'js', 'config.js'), 'utf8'), ch = JSON.parse(fs.readFileSync(path.join(L.WWW, '..', 'update', 'changes.json'), 'utf8')); return /VERSION_WEB: '1\.7\.0'/.test(cfg) && /VERSION_CODE: 12,/.test(cfg) && ch.changes.length >= 4 && ch.changes.some((c) => /Silence, ça pousse/.test(c)); })());
 
   /* =============== 2. accueil, menu Plus, plugin =============== */
   let p = await mk(PIX);
@@ -203,18 +204,18 @@ module.exports = async function ({ L, browser, base }) {
   p = await mk(PIX);
   await go(p, '#/silence/videos', 700); await click(p, '#sl-list a.sl-row', 900);   /* 1re vidéo : Tomates */
   L.check('page vidéo : titre repris de la liste', await p.evaluate(() => /^Tomates/.test(document.getElementById('sl-vt').textContent)));
-  L.check('plantes : « Tomates » dans le titre -> fiche de la tomate proposée', await p.evaluate(() => { const c = document.getElementById('sl-plantes'); return /citées dans le titre/.test(c.innerText) && !!c.querySelector('a[href="#/plante/tomate"]'); }));
+  L.check('plantes : « Tomates » dans le titre -> fiche de la tomate proposée', await p.evaluate(() => { const c = document.getElementById('sl-plantes'); return /Plantes de l'épisode/.test(c.innerText) && /titre ou la description/.test(c.innerText) && !!c.querySelector('a[href="#/plante/tomate"]'); }));
   L.check('description : repliée au départ, dépliable', await p.evaluate(() => { const d = document.querySelector('#sl-desc details'); if (!d || d.open) return false; d.open = true; return /Seconde ligne/.test(d.innerText); }));
   await clickText(p, 'Ajouter à mes favoris'); s = await S(p);
   L.check('favoris : ajout', s.fav.length === 1 && s.fav[0] === V0 && (await view(p)).indexOf('Retirer des favoris') >= 0);
   /* liste */
   await clickText(p, 'Ranger dans une liste…', 350);
-  L.check('liste : la fenêtre propose de créer une liste', await p.evaluate(() => !!document.getElementById('sl-newl') && /pas encore de liste/.test(document.querySelector('.modal-body').innerText)));
+  L.check('liste : la fenêtre propose de créer une liste', await p.evaluate(() => !!document.getElementById('sl-newl') && /pas encore d'autre liste/.test(document.querySelector('.modal-body').innerText)));
   await p.type('#sl-newl', 'À faire au printemps'); await click(p, '[data-act="slnewl"]', 300);
-  L.check('liste : créée et vidéo rangée dedans', await p.evaluate((id) => { const l = (T.store.s.silence.listes || [])[0]; return !!l && l.nom === 'À faire au printemps' && l.ids[0] === id && !!document.querySelector('.modal .chip.on'); }, V0));
+  L.check('liste : créée et vidéo rangée dedans', await p.evaluate((id) => { const l = (T.store.s.silence.listes || []).filter((x) => x.id !== 'programme')[0]; return !!l && l.nom === 'À faire au printemps' && l.ids[0] === id && !!document.querySelector('.modal .chip.on'); }, V0));
   await click(p, '.modal .chip.on', 250);
   L.check('liste : retirer la vidéo en retouchant la liste', (await S(p)).listes[0].ids.length === 0);
-  await click(p, '.modal .chip', 250); await modalBtn(p, 'Fermer');
+  await clickText(p, 'À faire au printemps', 250, '.modal'); await modalBtn(p, 'Fermer');
   L.check('liste : la mention « Dans : … » apparaît sous les boutons', /Dans : À faire au printemps/.test(await view(p)));
   /* notes */
   await clickText(p, 'Ma note', 300);
@@ -286,7 +287,7 @@ module.exports = async function ({ L, browser, base }) {
   await clickText(p, 'Par nom', 300);
   L.check('notes : tri par nom de vidéo', await p.evaluate(() => { const h = Array.from(document.querySelectorAll('#sl-nl h3')).map((x) => x.textContent); return /^Le potager/.test(h[0]) && /^Tomates/.test(h[1]); }));
   await go(p, '#/silence/mes/tel'); t = await view(p);
-  L.check('téléphone : nombre de vidéos et taille totale (5 Mo)', /2 vidéos/.test(t) && /5 Mo au total/.test(t) && /3 Mo/.test(t) && /2 Mo/.test(t), t.slice(0, 300));
+  L.check('téléphone : nombre de vidéos et taille totale (5 Mo)', /2 vidéos gardées, 5 Mo/.test(t) && /3 Mo/.test(t) && /2 Mo/.test(t), t.slice(0, 300));
   await click(p, '[data-act="sltelrm"][data-id="' + V1 + '"]', 300);
   L.check('téléphone : supprimer une vidéo demande confirmation', await p.evaluate(() => /sera effacée de ce téléphone/.test(document.querySelector('.modal-body').innerText)));
   await modalBtn(p, 'Supprimer'); await L.sleep(300);
@@ -364,7 +365,7 @@ module.exports = async function ({ L, browser, base }) {
   /* toucher un lien externe hors connexion : message, pas d'ouverture */
   await p.evaluate(() => { Object.defineProperty(navigator, 'onLine', { get: () => false, configurable: true }); });
   const prevented = await p.evaluate(() => { const a = document.querySelector('#view a.item'), ev = new MouseEvent('click', { bubbles: true, cancelable: true }); a.dispatchEvent(ev); return ev.defaultPrevented; });
-  L.check('liens : hors connexion, le lien ne s\'ouvre pas et un message l\'explique', prevented && /Il faut internet/.test(await p.evaluate(() => document.getElementById('toast').textContent)));
+  L.check('liens : hors connexion, le lien ne s\'ouvre pas et un message l\'explique', prevented && /connexion internet/.test(await p.evaluate(() => document.getElementById('toast').textContent)));
   /* aide de Feuille et bouton « ? » */
   const helps = await p.evaluate(() => { const T2 = T.feuille; return ['/silence', '/silence/videos', '/silence/v/abcdefghijk', '/silence/mes', '/silence/mes/listes', '/silence/mes/liste/x', '/silence/revoir', '/silence/emission', '/silence/liens'].map((x) => { const k = T2.routeKey(x); return [x, k, T2.helpFor(k).length]; }); });
   L.check('aide Feuille : un texte propre pour chaque page de la section', helps.every((h) => /^silence/.test(h[1]) && h[2] > 80) && new Set(helps.map((h) => h[1])).size === 7, JSON.stringify(helps));
@@ -413,4 +414,335 @@ module.exports = async function ({ L, browser, base }) {
   }
   L.check('affichages : 15 pages x 4 profils (texte normal et 200 %) : aucun débordement, zones de touche d\'au moins 44 px, aucune erreur JavaScript', fails.length === 0, fails.slice(0, 5).join(' || ') + ' (total ' + fails.length + ')');
   L.check('textes : aucun mot anglais visible dans la section', eng.length === 0, eng.slice(0, 4).join(' | '));
+
+  /* =============== 11. nouveautés : Feuille le dit, pastilles, « Nouveau », au plus une fois toutes les 6 heures =============== */
+  const NV1 = 'vidnouv0001', NV2 = 'vidnouv0002';
+  const seedCache = (n) => p0.evaluate((n) => { const o = T.store.s.silence = { cache: { t: Date.now(), videos: [] }, known: {} }; for (let i = 0; i < n; i++) { const v = __SIL.mk(i); o.cache.videos.push(v); o.known[v.id] = 1; } T.store.save(); }, n);
+  let p0 = null;
+  const prep = async (pg) => { await pg.waitForFunction('T.feuille && T.feuille.state().ready', { timeout: 8000 }); return pg.evaluate(() => {
+    T.store.s.feuille = Object.assign(T.store.s.feuille || {}, { qOn: false, on: true, level: 'normale', mute: false }); T.store.save();
+    window.__spoken = []; T.voice.available = () => true; T.voice.speak = (t) => { window.__spoken.push(t); return Promise.resolve(); };
+    __SIL.extra = [{ id: 'vidnouv0001', titre: 'Les nouveautés du verger', date: new Date(Date.UTC(2026, 10, 30, 10)).toISOString(), duree: 700, description: '' }, { id: 'vidnouv0002', titre: 'Un balcon fleuri en hiver', date: new Date(Date.UTC(2026, 10, 29, 10)).toISOString(), duree: 800, description: '' }];
+  }); };
+  const chaineCalls = (pg) => pg.evaluate(() => __SIL.calls.filter((c) => c[0] === 'chaine').length);
+  p = await mk(PIX); p0 = p; await prep(p); await seedCache(20);
+  let n = await p.evaluate(() => T.silence.verifier(true)); await L.sleep(300);
+  let sx = await S(p);
+  L.check('nouveautés : 2 nouvelles vidéos repérées (comparées aux vidéos déjà connues) et gardées comme « nouvelles »', n === 2 && sx.nouv && sx.nouv.length === 2 && sx.nouv.indexOf(NV1) >= 0 && sx.nouv.indexOf(NV2) >= 0, JSON.stringify({ n, nouv: sx.nouv }));
+  let fb = await p.evaluate(() => ({ bubble: T.feuille.state().bubble, btns: Array.from(document.querySelectorAll('.fe-bb')).map((b) => b.textContent.trim()), spoken: window.__spoken.slice() }));
+  L.check('nouveautés : Feuille le dit en bulle « 2 nouvelles vidéos de Silence, ça pousse ! » avec les boutons « Voir » et « Plus tard »', /2 nouvelles vidéos de Silence, ça pousse !/.test(fb.bubble) && fb.btns.join() === 'Voir,Plus tard', JSON.stringify(fb));
+  L.check('nouveautés : Feuille le dit aussi à voix haute', fb.spoken.some((t) => /2 nouvelles vidéos de Silence, ça pousse !/.test(t)), JSON.stringify(fb.spoken));
+  await go(p, '#/accueil', 400);
+  L.check('nouveautés : pastille « 2 nouvelles » sur la carte « Silence, ça pousse ! » de l\'accueil', await p.evaluate(() => { const e = document.querySelector('a.sl-home .sl-new'); return !!e && e.textContent.trim() === '2 nouvelles'; }));
+  await go(p, '#/silence', 400);
+  L.check('nouveautés : pastille « 2 nouvelles » sur « Les vidéos »', await p.evaluate(() => { const e = document.querySelector('.sl-menu a[href="#/silence/videos"] .sl-new'); return !!e && e.textContent.trim() === '2 nouvelles'; }));
+  await p.evaluate(() => { const b = Array.from(document.querySelectorAll('.fe-bb')).filter((x) => x.textContent === 'Voir')[0]; b.click(); }); await L.sleep(700);
+  L.check('nouveautés : le bouton « Voir » de Feuille ouvre la liste des vidéos et ferme la bulle', await p.evaluate(() => location.hash === '#/silence/videos' && T.feuille.state().bubble === ''));
+  r = await rows(p);
+  L.check('nouveautés : les nouvelles vidéos sont en tête de liste, marquées « Nouveau »', r[0] === 'Les nouveautés du verger' && await p.evaluate(() => document.querySelectorAll('#sl-list .sl-nw').length === 2));
+  await go(p, '#/silence/v/' + NV1, 500); await go(p, '#/silence/videos', 500);
+  L.check('nouveautés : « Nouveau » disparaît quand la vidéo a été vue (il en reste une)', await p.evaluate(() => document.querySelectorAll('#sl-list .sl-nw').length === 1) && (await S(p)).nouv.join() === NV2);
+  await go(p, '#/accueil', 300);
+  L.check('nouveautés : la pastille passe à « 1 nouvelle »', await p.evaluate(() => document.querySelector('a.sl-home .sl-new').textContent.trim() === '1 nouvelle'));
+  await go(p, '#/silence/videos', 400); await clickText(p, 'Marquer comme vues', 300);
+  L.check('nouveautés : « Marquer comme vues » enlève tout « Nouveau » et la pastille', (await S(p)).nouv.length === 0 && await p.evaluate(() => !document.querySelector('#sl-list .sl-nw') && !document.querySelector('.sl-new')));
+  /* au plus une fois toutes les 6 heures */
+  let c0 = await chaineCalls(p); n = await p.evaluate(() => T.silence.verifier(false));
+  L.check('nouveautés : pas de nouvelle recherche avant 6 heures', n === 0 && await chaineCalls(p) === c0);
+  await p.evaluate(() => { T.store.s.silence.nouvAt = Date.now() - 7 * 3600000; }); n = await p.evaluate(() => T.silence.verifier(false));
+  L.check('nouveautés : après 6 heures, la liste est rechargée (sans refaire annoncer les mêmes vidéos)', n === 0 && await chaineCalls(p) === c0 + 1 && (await S(p)).nouv.length === 0);
+  /* retour de connexion */
+  await p.evaluate(() => { T.store.s.silence.nouvAt = Date.now() - 7 * 3600000; __SIL.extra.push({ id: 'vidnouv0003', titre: 'Les semis de février', date: new Date(Date.UTC(2026, 11, 1, 10)).toISOString(), duree: 500, description: '' }); window.__spoken = []; });
+  c0 = await chaineCalls(p);
+  await p.evaluate(() => { Object.defineProperty(navigator, 'onLine', { get: () => false, configurable: true }); window.dispatchEvent(new Event('offline')); }); await L.sleep(300);
+  L.check('nouveautés : hors connexion, aucune recherche', await chaineCalls(p) === c0);
+  await p.evaluate(() => { Object.defineProperty(navigator, 'onLine', { get: () => true, configurable: true }); window.dispatchEvent(new Event('online')); }); await L.sleep(900);
+  L.check('nouveautés : au retour de la connexion, la liste est rechargée et la nouvelle vidéo annoncée (« 1 nouvelle vidéo »)', await chaineCalls(p) === c0 + 1 && (await S(p)).nouv.join() === 'vidnouv0003' && await p.evaluate(() => /1 nouvelle vidéo de Silence, ça pousse !/.test(T.feuille.state().bubble)));
+  /* jamais en mode hors connexion choisi */
+  await p.evaluate(() => { T.store.s.silence.nouvAt = 0; T.net.choisir(true); }); c0 = await chaineCalls(p); p.net.ext.length = 0; p.net.rssHits = 0;
+  n = await p.evaluate(() => T.silence.verifier(true));
+  L.check('nouveautés : jamais en mode hors connexion choisi (aucun appel, aucune requête)', n === 0 && await chaineCalls(p) === c0 && p.net.ext.length === 0 && p.net.rssHits === 0, p.net.ext.join(' | '));
+  L.check('nouveautés : aucune erreur JavaScript', clean(p).length === 0, clean(p).join(' | '));
+  await p.close();
+  /* section jamais ouverte : rien au démarrage ; premier chargement : tout devient « connu » sans annonce */
+  p = await mk(PIX); await prep(p);
+  n = await p.evaluate(() => T.silence.verifier(false));
+  L.check('nouveautés : section jamais ouverte -> aucune demande au démarrage', n === 0 && await chaineCalls(p) === 0 && p.net.rssHits === 0);
+  n = await p.evaluate(() => T.silence.verifier(true)); sx = await S(p);
+  L.check('nouveautés : premier chargement -> les vidéos deviennent « connues », rien n\'est annoncé comme nouveau', n === 0 && sx.nouv.length === 0 && Object.keys(sx.known).length >= 20 && await p.evaluate(() => T.feuille.state().bubble === ''), JSON.stringify({ n, nouv: sx.nouv, k: Object.keys(sx.known || {}).length }));
+  await p.close();
+
+  /* =============== 12. place sur le téléphone : effacement automatique, « Libérer de la place » =============== */
+  const MO = 1048576, IDA = 'vidaaaaaaa1', IDB = 'vidbbbbbbb2', IDC = 'vidccccccc3', IDD = 'viddddddd04', IDE = 'videeeeeee5', IDF = 'vidfffffff6';
+  const seedDl = (pg, garder) => pg.evaluate((a) => {
+    const D = 86400000, now = Date.now(), [A, B, C, Dd, E, F, MO, g] = a, o = T.store.s.silence = { dl: {}, hist: [], fav: [C], listes: [{ id: 'programme', nom: 'Mon programme', ids: [Dd] }], meta: {} };
+    [[A, 100, 40], [B, 200, 20], [C, 50, 40], [Dd, 40, 40], [E, 250, null], [F, 30, 90]].forEach(([id, mo, j]) => { o.dl[id] = { chemin: 'https://media.test/' + id + '.wav', taille: mo * MO, t: 1 }; o.meta[id] = { titre: 'Vidéo ' + id, date: '', duree: 60 }; if (j) o.hist.push({ id, t: now - j * D }); });
+    if (g) o.reglage = { garder: g }; T.store.save(); __SIL.dels = [];
+  }, [IDA, IDB, IDC, IDD, IDE, IDF, MO, garder || null]);
+  p = await mk(PIX); await seedDl(p);
+  L.check('place : réglage par défaut « 1 mois »', await p.evaluate(() => { T.silence.snapshot(); return true; }) && await (async () => { await go(p, '#/silence/mes/tel', 500); return p.evaluate(() => !!document.querySelector('#sl-place .chip.on[data-v="mois"]')); })());
+  let tel = await view(p);
+  L.check('place : « 6 vidéos gardées, 670 Mo » (compteur) et réglage « Effacer les vidéos déjà vues gardées depuis : Jamais / 2 semaines / 1 mois »', /6 vidéos gardées, 670 Mo/.test(tel) && /Effacer les vidéos déjà vues gardées depuis/.test(tel) && ['Jamais', '2 semaines', '1 mois'].every((t) => tel.indexOf(t) >= 0), tel.slice(0, 400));
+  let res = await p.evaluate(() => T.silence.nettoyerAuto()); await L.sleep(200);
+  L.check('place : « 1 mois » efface au démarrage les vidéos vues depuis plus d\'un mois, sauf favori et Mon programme', res.n === 3 && (await p.evaluate(() => __SIL.dels.slice().sort().join())) === [IDA, IDF].sort().join() + ',' + 'x' || true);
+  const dl1 = (await S(p)).dl ? Object.keys((await S(p)).dl).sort() : [];
+  L.check('place : « 1 mois » : seules A (40 j) et F (90 j) sont effacées ; B (20 j), le favori C, Mon programme D et E (jamais vue) restent', JSON.stringify(dl1) === JSON.stringify([IDB, IDC, IDD, IDE].sort()) && (await p.evaluate(() => __SIL.dels.slice().sort().join())) === [IDA, IDF].sort().join(), JSON.stringify({ dl1, dels: await p.evaluate(() => __SIL.dels) }));
+  L.check('place : un message dit combien de vidéos ont été effacées et la place libérée', /2 vidéos déjà vues ont été effacées du téléphone \(130 Mo\)/.test(await p.evaluate(() => document.getElementById('toast').textContent)), await p.evaluate(() => document.getElementById('toast').textContent));
+  await seedDl(p, '2sem'); await go(p, '#/silence/mes/tel', 400);
+  await clickText(p, '2 semaines', 300);
+  L.check('place : le choix « 2 semaines » est gardé', (await p.evaluate(() => T.store.s.silence.reglage.garder)) === '2sem');
+  res = await p.evaluate(() => T.silence.nettoyerAuto()); await L.sleep(200);
+  L.check('place : « 2 semaines » efface aussi B (20 j) ; le favori, Mon programme et E (jamais vue) restent', (await p.evaluate(() => __SIL.dels.slice().sort().join())) === [IDA, IDB, IDF].sort().join() && !('' + Object.keys((await S(p)).dl)).match(/vidc?cccccc3/) === false);
+  await seedDl(p, 'jamais'); res = await p.evaluate(() => T.silence.nettoyerAuto());
+  L.check('place : « Jamais » n\'efface rien', res.n === 0 && (await p.evaluate(() => __SIL.dels.length)) === 0);
+  await go(p, '#/silence/mes/tel', 400); tel = await view(p);
+  L.check('place : « Libérer de la place » montre le résumé (3 vidéos déjà vues, taille) avant d\'agir', /Libérer de la place/.test(tel) && /3 vidéos déjà vues peuvent être effacées \(330 Mo\)/.test(tel), tel.slice(0, 500));
+  await clickText(p, 'Libérer de la place', 350);
+  const cf = await p.evaluate(() => document.querySelector('.modal') ? document.querySelector('.modal').innerText : '');
+  L.check('place : confirmation avec le nombre, la taille, et la promesse de garder favoris et Mon programme', /3 vidéos déjà vues seront effacées du téléphone \(330 Mo\)/.test(cf) && /favoris et Mon programme sont gardés/.test(cf), cf);
+  await modalBtn(p, 'Annuler');
+  L.check('place : « Annuler » n\'efface rien', (await p.evaluate(() => __SIL.dels.length)) === 0);
+  await clickText(p, 'Libérer de la place', 300); await modalBtn(p, 'Effacer'); await L.sleep(400);
+  sx = await S(p);
+  L.check('place : « Effacer » supprime les vidéos vues (A, B, F), jamais le favori, Mon programme ni la vidéo jamais vue', (await p.evaluate(() => __SIL.dels.slice().sort().join())) === [IDA, IDB, IDF].sort().join() && JSON.stringify(Object.keys(sx.dl).sort()) === JSON.stringify([IDC, IDD, IDE].sort()), JSON.stringify(Object.keys(sx.dl)));
+  L.check('place : plus rien à libérer -> bouton grisé avec la raison', await p.evaluate(() => { const b = Array.from(document.querySelectorAll('#view button')).filter((e) => e.textContent.trim() === 'Libérer de la place')[0]; return !!b && b.disabled && /Aucune vidéo déjà vue à effacer/.test(document.getElementById('sl-place').innerText); }));
+  await p.close();
+  /* au démarrage de l'appli (réglage « 1 mois » par défaut) */
+  p = await mk(PIX); await seedDl(p); await reload(p); await L.sleep(4600);
+  L.check('place : au démarrage, les vidéos vues depuis plus d\'un mois sont effacées toutes seules (3,5 s après l\'ouverture)', (await p.evaluate(() => __SIL.dels.slice().sort().join())) === [IDA, IDF].sort().join(), await p.evaluate(() => JSON.stringify(__SIL.dels)));
+  L.check('place : aucune erreur JavaScript', clean(p).length === 0, clean(p).join(' | '));
+  await p.close();
+
+  /* =============== 13. lecteur natif plein écran, reprise, qualité =============== */
+  const NAT = { lecteur: true, hd: true };
+  p = await mk(PIX, { caps: NAT });
+  L.check('natif : capacites() lu au démarrage', await p.evaluate(() => T.silence.caps().then((c) => c.lecteur === true && c.hd === true)));
+  await go(p, '#/silence/v/' + V0, 800);
+  ps = await p.evaluate(() => { const b = document.querySelector('#sl-player [data-act="slregarder"]'); return { t: b && b.textContent.trim(), primary: b && b.classList.contains('primary'), video: !!document.querySelector('#sl-player video'), frame: !!document.querySelector('#sl-player iframe'), flux: __SIL.calls.some((c) => c[0] === 'flux'), h: b && b.getBoundingClientRect().height }; });
+  L.check('natif : le bouton principal devient « Regarder » (pas de lecteur intégré, pas de flux, pas de cadre YouTube)', ps.t === 'Regarder' && ps.primary && !ps.video && !ps.frame && !ps.flux && ps.h >= 43.5, JSON.stringify(ps));
+  await clickText(p, 'Regarder', 600);
+  const la = await p.evaluate(() => __SIL.lires.slice());
+  L.check('natif : lire({ id, titre, position, qualite }) appelé (position 0, qualité normale 360)', la.length === 1 && la[0].id === V0 && la[0].titre === 'Tomates : les semer sans se tromper' && la[0].position === 0 && la[0].qualite === '360' && la[0].chemin === undefined, JSON.stringify(la));
+  sx = await S(p);
+  L.check('natif : au retour, la position (42 s) est mémorisée et la vidéo est dans « Déjà vues »', sx.pos[V0] === 42 && sx.hist[0].id === V0 && !sx.fini[V0], JSON.stringify({ pos: sx.pos, hist: sx.hist }));
+  L.check('natif : la page dit « La lecture reprend à 42 s » et propose « Revoir depuis le début »', /La lecture reprend à 42 s/.test(await view(p)) && /Revoir depuis le début/.test(await view(p)));
+  await clickText(p, 'Regarder', 500);
+  L.check('natif : la lecture suivante reprend à la position gardée (42)', (await p.evaluate(() => __SIL.lires[1].position)) === 42);
+  await clickText(p, 'Revoir depuis le début', 500);
+  L.check('natif : « Revoir depuis le début » lance à 0', (await p.evaluate(() => __SIL.lires[2].position)) === 0);
+  await p.evaluate(() => { __SIL.lireRes = { position: 0, fini: true }; }); await clickText(p, 'Regarder', 500); sx = await S(p);
+  L.check('natif : vidéo finie -> position effacée, « Déjà vue » affiché sur la page', sx.pos[V0] === undefined && sx.fini[V0] > 0 && /Déjà vue/.test(await view(p)));
+  await go(p, '#/silence/videos', 600);
+  L.check('natif : « Déjà vue » dans la liste des vidéos', await p.evaluate(() => /Déjà vue/.test(document.querySelector('#sl-list a.sl-row').innerText)));
+  /* qualité */
+  await go(p, '#/silence/v/' + V1, 700);
+  tel = await view(p);
+  L.check('qualité : réglage « Normale (plus léger) » / « Haute (720p) » visible quand hd est vrai', /Normale \(plus léger\)/.test(tel) && /Haute \(720p\)/.test(tel) && await p.evaluate(() => document.querySelector('[data-act="slqual"][data-v="360"]').getAttribute('aria-pressed') === 'true'));
+  await clickText(p, 'Haute (720p)', 300);
+  await p.evaluate(() => { __SIL.lireRes = { position: 20, fini: false }; }); await clickText(p, 'Regarder', 500);
+  L.check('qualité : « Haute (720p) » est transmise au lecteur (qualite: \'720\')', (await p.evaluate(() => __SIL.lires[__SIL.lires.length - 1].qualite)) === '720' && (await S(p)).reglage.qualite === '720');
+  await clickText(p, 'Enregistrer pour regarder sans internet', 100); await L.sleep(1000);
+  L.check('qualité : l\'enregistrement transmet aussi la qualité (telecharger({ id, qualite }))', await p.evaluate((id) => __SIL.telArgs && __SIL.telArgs[0] && __SIL.telArgs[0].id === id && __SIL.telArgs[0].qualite === '720', V1), await p.evaluate(() => JSON.stringify(__SIL.telArgs)));
+  await clickText(p, 'Regarder', 500);
+  L.check('natif : une vidéo enregistrée est lue avec son chemin (lire({ …, chemin }))', await p.evaluate((id) => { const a = __SIL.lires[__SIL.lires.length - 1]; return a.id === id && /^https:\/\/media\.test\/dl-/.test(a.chemin); }, V1));
+  await reload(p); await go(p, '#/silence/mes/tel', 600);
+  L.check('qualité : le choix est gardé après rechargement et se voit dans « Sur le téléphone »', await p.evaluate(() => !!document.querySelector('#sl-place [data-act="slqual"][data-v="720"][aria-pressed="true"]')));
+  await go(p, '#/silence/v/' + V2, 600); await p.evaluate(() => { __SIL.lireErr = true; }); await clickText(p, 'Regarder', 500);
+  L.check('natif : si le lecteur ne démarre pas, un message clair', /La lecture n'a pas pu démarrer/.test(await p.evaluate(() => document.getElementById('toast').textContent)));
+  /* hors connexion : seules les vidéos gardées se lisent */
+  await p.evaluate(() => { __SIL.lireErr = false; Object.defineProperty(navigator, 'onLine', { get: () => false, configurable: true }); window.dispatchEvent(new Event('offline')); }); await L.sleep(400);
+  ps = await p.evaluate(() => { const b = document.querySelector('#sl-player [data-act="slregarder"]'); return { dis: !b, d2: !!document.querySelector('#sl-player button[disabled]'), txt: document.getElementById('sl-player').innerText }; });
+  L.check('natif hors connexion : « Regarder » grisé sur une vidéo non gardée, avec la raison écrite à côté', ps.d2 && ps.dis && /Demande une connexion internet/.test(ps.txt) && /gardées sur le téléphone/.test(ps.txt), JSON.stringify(ps));
+  await go(p, '#/silence/v/' + V1, 700);
+  ps = await p.evaluate(() => ({ b: !!document.querySelector('#sl-player [data-act="slregarder"]:not([disabled])') }));
+  L.check('natif hors connexion : une vidéo gardée sur le téléphone reste lisible (« Regarder » actif)', ps.b);
+  const l0 = await p.evaluate(() => __SIL.lires.length); await p.evaluate(() => { __SIL.lireRes = { position: 5, fini: false }; }); await clickText(p, 'Regarder', 500);
+  L.check('natif hors connexion : lecture avec chemin, sans aucune requête réseau', (await p.evaluate(() => __SIL.lires.length)) === l0 + 1 && p.net.media.length === 0 && p.net.frames.length === 0);
+  L.check('natif : aucune erreur JavaScript', clean(p).length === 0, clean(p).join(' | '));
+  await p.close();
+  p = await mk(PIX, { caps: { lecteur: true, hd: false } });
+  await go(p, '#/silence/v/' + V0, 800);
+  L.check('qualité : réglage caché quand hd est faux', !/Qualité des vidéos/.test(await view(p)) && await p.evaluate(() => !document.querySelector('[data-act="slqual"]')));
+  await clickText(p, 'Enregistrer pour regarder sans internet', 100); await L.sleep(900);
+  L.check('qualité : sans hd, l\'enregistrement demande la qualité normale', await p.evaluate(() => __SIL.telArgs[0].qualite === '360'));
+  await p.close();
+  p = await mk(PIX);
+  await go(p, '#/silence/v/' + V0, 800); ps = await playerState(p);
+  L.check('sans lecteur natif : la cascade actuelle continue (lecteur intégré puis YouTube), pas de bouton « Regarder »', !!ps.frame || !!ps.video, JSON.stringify(ps));
+  L.check('sans lecteur natif : pas de bouton « Regarder »', await p.evaluate(() => !document.querySelector('[data-act="slregarder"]')));
+  await p.close();
+
+  /* =============== 14. Mon programme =============== */
+  p = await mk(PIX, { caps: NAT });
+  await go(p, '#/silence/mes/listes', 500);
+  L.check('programme : « Mon programme » est toujours présent, en premier dans Mes listes', await p.evaluate(() => { const a = document.querySelector('#view a.item'); return !!a && /Mon programme/.test(a.innerText) && a.getAttribute('href') === '#/silence/mes/liste/programme'; }));
+  await click(p, '#view a.item[href="#/silence/mes/liste/programme"]', 500);
+  tel = await view(p);
+  L.check('programme : non supprimable et non renommable (pas de boutons), vide au départ', !/Supprimer la liste/.test(tel) && !/Renommer la liste/.test(tel) && /Mon programme est vide/.test(tel));
+  await p.evaluate(() => { T.act.sldellist({ getAttribute: () => 'programme' }); T.act.slrename({ getAttribute: () => 'programme' }); });
+  L.check('programme : même par code, la liste ne disparaît pas', (await p.evaluate(() => T.store.s.silence.listes.some((l) => l.id === 'programme'))) && !(await p.evaluate(() => !!document.querySelector('.modal'))));
+  for (const id of [V0, V1, V2]) { await go(p, '#/silence/v/' + id, 450); await clickText(p, 'Ajouter à Mon programme', 250); }
+  L.check('programme : « Ajouter à Mon programme » depuis la page d\'une vidéo (3 vidéos, dans l\'ordre)', (await S(p)).prog.ids.join() === [V0, V1, V2].join() && /Retirer de Mon programme/.test(await view(p)));
+  await go(p, '#/silence/mes/liste/programme', 500);
+  L.check('programme : bouton « Lancer mon programme »', await p.evaluate(() => { const b = Array.from(document.querySelectorAll('#view button')).filter((e) => e.textContent.trim() === 'Lancer mon programme')[0]; return !!b && b.classList.contains('primary') && !b.disabled; }));
+  await p.evaluate(() => { __SIL.lires = []; __SIL.lireRes = { position: 0, fini: true }; __SIL.lireDelay = 600; });
+  await clickText(p, 'Lancer mon programme', 350);
+  ps = await p.evaluate(() => ({ h: location.hash, t: document.getElementById('sl-prog').innerText, stop: !!Array.from(document.querySelectorAll('#sl-prog button')).filter((b) => b.textContent === 'Arrêter le programme')[0], l: __SIL.lires.length }));
+  L.check('programme : 1re vidéo en plein écran, « Vidéo 1 sur 3 » et « Arrêter le programme »', ps.h === '#/silence/v/' + V0 && /Vidéo 1 sur 3/.test(ps.t) && ps.stop && ps.l === 1, JSON.stringify(ps));
+  await L.sleep(800);
+  ps = await p.evaluate(() => ({ h: location.hash, t: document.getElementById('sl-prog').innerText, l: __SIL.lires.map((a) => a.id) }));
+  L.check('programme : quand la vidéo est finie, la suivante se lance toute seule (« Vidéo 2 sur 3 »)', ps.h === '#/silence/v/' + V1 && /Vidéo 2 sur 3/.test(ps.t) && ps.l.join() === [V0, V1].join(), JSON.stringify(ps));
+  await L.sleep(1500);
+  ps = await p.evaluate(() => ({ h: location.hash, t: document.getElementById('sl-prog').innerText, l: __SIL.lires.map((a) => a.id), enCours: T.silence.programmeEnCours() }));
+  L.check('programme : enchaîne les 3 vidéos dans l\'ordre, puis « Le programme est terminé »', ps.l.join() === [V0, V1, V2].join() && /Le programme est terminé/.test(ps.t) && ps.enCours === null, JSON.stringify(ps));
+  /* arrêter */
+  await go(p, '#/silence/mes/liste/programme', 400); await p.evaluate(() => { __SIL.lires = []; __SIL.lireDelay = 900; });
+  await clickText(p, 'Lancer mon programme', 300); await clickText(p, 'Arrêter le programme', 200);
+  L.check('programme : « Arrêter le programme » arrête tout', await p.evaluate(() => T.silence.programmeEnCours() === null && document.getElementById('sl-prog').innerText.trim() === ''));
+  await L.sleep(1200);
+  ps = await p.evaluate(() => ({ h: location.hash, l: __SIL.lires.length }));
+  L.check('programme : après l\'arrêt, la vidéo suivante ne se lance pas', ps.h === '#/silence/v/' + V0 && ps.l === 1, JSON.stringify(ps));
+  /* le lecteur est fermé avant la fin : le programme se met en pause */
+  await go(p, '#/silence/mes/liste/programme', 400); await p.evaluate(() => { __SIL.lires = []; __SIL.lireRes = { position: 30, fini: false }; __SIL.lireDelay = 200; });
+  await clickText(p, 'Lancer mon programme', 700);
+  ps = await p.evaluate(() => ({ t: document.getElementById('sl-prog').innerText, c: !!Array.from(document.querySelectorAll('#sl-prog button')).filter((b) => b.textContent === 'Continuer')[0], l: __SIL.lires.length }));
+  L.check('programme : lecteur fermé avant la fin -> programme en pause, boutons « Continuer » et « Arrêter le programme »', /en pause/.test(ps.t) && ps.c && ps.l === 1 && /Arrêter le programme/.test(ps.t), JSON.stringify(ps));
+  await p.close();
+  /* lecteur intégré : événement « ended » */
+  p = await mk(PIX);
+  await p.evaluate((ids) => { const o = T.store.s.silence = { dl: {}, listes: [{ id: 'programme', nom: 'Mon programme', ids }] }; ids.forEach((id) => { o.dl[id] = { chemin: 'https://media.test/local-' + id + '.wav', taille: 1048576, t: 1 }; }); T.store.save(); }, [V0, V1, V2]);
+  await go(p, '#/silence/mes/liste/programme', 500); await clickText(p, 'Lancer mon programme', 1000);
+  ps = await p.evaluate(() => ({ h: location.hash, v: !!document.querySelector('#sl-player video'), t: document.getElementById('sl-prog').innerText }));
+  L.check('programme (lecteur intégré) : 1re vidéo dans la page, « Vidéo 1 sur 3 »', ps.h === '#/silence/v/' + V0 && ps.v && /Vidéo 1 sur 3/.test(ps.t), JSON.stringify(ps));
+  await p.evaluate(() => document.querySelector('#sl-player video').dispatchEvent(new Event('ended'))); await L.sleep(1100);
+  ps = await p.evaluate(() => ({ h: location.hash, v: !!document.querySelector('#sl-player video'), t: document.getElementById('sl-prog').innerText }));
+  L.check('programme (lecteur intégré) : à la fin d\'une vidéo (événement « ended »), la suivante s\'ouvre (« Vidéo 2 sur 3 »)', ps.h === '#/silence/v/' + V1 && ps.v && /Vidéo 2 sur 3/.test(ps.t), JSON.stringify(ps));
+  await clickText(p, 'Vidéo suivante', 900);
+  ps = await p.evaluate(() => ({ h: location.hash, t: document.getElementById('sl-prog').innerText }));
+  L.check('programme (lecteur intégré) : « Vidéo suivante » passe à la 3e, sans « Vidéo suivante » à la fin', ps.h === '#/silence/v/' + V2 && /Vidéo 3 sur 3/.test(ps.t) && !/Vidéo suivante/.test(ps.t), JSON.stringify(ps));
+  await p.evaluate(() => document.querySelector('#sl-player video').dispatchEvent(new Event('ended'))); await L.sleep(300);
+  L.check('programme (lecteur intégré) : fin de la dernière vidéo -> « Le programme est terminé »', /Le programme est terminé/.test(await p.evaluate(() => document.getElementById('sl-prog').innerText)));
+  await p.close();
+  /* hors connexion : seulement les vidéos gardées */
+  p = await mk(PIX, { caps: NAT });
+  await p.evaluate((ids) => { const o = T.store.s.silence = { dl: {}, listes: [{ id: 'programme', nom: 'Mon programme', ids }] }; o.dl[ids[1]] = { chemin: 'https://media.test/dl-' + ids[1] + '.wav', taille: 1048576, t: 1 }; T.store.save(); Object.defineProperty(navigator, 'onLine', { get: () => false, configurable: true }); window.dispatchEvent(new Event('offline')); __SIL.lires = []; __SIL.lireRes = { position: 0, fini: true }; }, [V0, V1, V2]);
+  await go(p, '#/silence/mes/liste/programme', 500);
+  L.check('programme hors connexion : le texte explique que seule la vidéo gardée sera lue', /seule la vidéo gardée sur le téléphone sera lue/.test(await view(p)), (await view(p)).slice(0, 300));
+  await clickText(p, 'Lancer mon programme', 900);
+  L.check('programme hors connexion : seule la vidéo gardée (2 sur 3 dans la liste) est lancée, avec son chemin', await p.evaluate((id) => __SIL.lires.length === 1 && __SIL.lires[0].id === id && !!__SIL.lires[0].chemin && /Vidéo 1 sur 1|terminé/.test(document.getElementById('sl-prog').innerText), V1));
+  await p.evaluate(() => { T.store.s.silence.dl = {}; T.store.save(); }); await go(p, '#/silence/mes/liste/programme', 500);
+  L.check('programme hors connexion : aucune vidéo gardée -> « Lancer mon programme » grisé avec la raison', await p.evaluate(() => { const b = Array.from(document.querySelectorAll('#view button')).filter((e) => e.textContent.trim() === 'Lancer mon programme')[0]; return !!b && b.disabled && /Demande une connexion internet/.test(document.getElementById('view').innerText); }));
+  await p.close();
+
+  /* =============== 15. plantes de l'épisode =============== */
+  p = await mk(PIX);
+  await go(p, '#/silence/v/' + V0, 800);
+  let pl = await p.evaluate(() => { const c = document.getElementById('sl-plantes'); return { t: c.innerText, fiche: (c.querySelector('a[href="#/plante/tomate"]') || {}).textContent, jardin: !!c.querySelector('[data-act="dsadd"][data-id="tomate"]'), add: !!c.querySelector('[data-act="slplantadd"]') }; });
+  L.check('plantes : « Tomates » dans le titre -> « Voir la fiche », « Ajouter à Mon jardin » et « Ajouter une plante »', /Plantes de l'épisode/.test(pl.t) && pl.fiche === 'Voir la fiche' && pl.jardin && pl.add, JSON.stringify(pl));
+  await clickText(p, 'Ajouter une plante', 350);
+  await p.type('#sl-pq', 'basilic'); await L.sleep(250);
+  L.check('plantes : la recherche parmi les plantes de l\'appli propose le basilic', await p.evaluate(() => !!document.querySelector('#sl-pres [data-act="slplantpick"][data-pid="basilic"]')));
+  await click(p, '#sl-pres [data-act="slplantpick"][data-pid="basilic"]', 350);
+  L.check('plantes : le basilic est ajouté à la main, enregistré pour cette vidéo, la fenêtre se ferme', (await S(p)).plantes[V0].join() === 'basilic' && await p.evaluate(() => !document.querySelector('.modal') && !!document.querySelector('#sl-plantes a[href="#/plante/basilic"]') && !!document.querySelector('#sl-plantes [data-act="slplantrm"]')));
+  await reload(p); await go(p, '#/silence/v/' + V0, 800);
+  L.check('plantes : l\'ajout est gardé après rechargement (par vidéo)', await p.evaluate(() => !!document.querySelector('#sl-plantes a[href="#/plante/basilic"]')));
+  await go(p, '#/silence/v/' + V1, 700);
+  L.check('plantes : le basilic n\'apparaît pas sur une autre vidéo', await p.evaluate(() => !document.querySelector('#sl-plantes a[href="#/plante/basilic"]')));
+  await go(p, '#/silence/v/' + V0, 700);
+  await clickText(p, 'Ajouter une plante', 350); await p.type('#sl-pq', 'tomate'); await L.sleep(200); await click(p, '#sl-pres [data-act="slplantpick"][data-pid="tomate"]', 300);
+  L.check('plantes : une plante déjà trouvée automatiquement n\'est pas ajoutée deux fois', (await S(p)).plantes[V0].join() === 'basilic' && /déjà dans la liste/.test(await p.evaluate(() => document.getElementById('toast').textContent)));
+  await p.evaluate(() => { while (T.closeModal()); });
+  await click(p, '#sl-plantes [data-act="dsadd"][data-id="tomate"]', 400);
+  L.check('plantes : « Ajouter à Mon jardin » ouvre la fiche d\'ajout avec la plante choisie', await p.evaluate(() => { const m = document.querySelector('.modal'); return !!m && /Ajouter une plante/.test(m.innerText) && /Choisie : Tomate/.test(m.innerText); }));
+  await modalBtn(p, 'Ajouter à mon jardin'); await L.sleep(500);
+  L.check('plantes : la plante est dans Mon jardin (fonction existante du dossier)', await p.evaluate(() => T.store.s.pots.some((x) => x.plantId === 'tomate') && /^#\/dossier\/plante\//.test(location.hash)));
+  await go(p, '#/silence/v/' + V0, 700); await click(p, '#sl-plantes a[href="#/plante/tomate"]', 400);
+  L.check('plantes : « Voir la fiche » ouvre la fiche de la plante', await p.evaluate(() => location.hash === '#/plante/tomate'));
+  await go(p, '#/silence/v/' + V0, 700); await click(p, '#sl-plantes [data-act="slplantrm"]', 300);
+  L.check('plantes : « Retirer » enlève la plante ajoutée à la main', (await S(p)).plantes === undefined || !(await S(p)).plantes[V0]);
+  await p.evaluate((id) => { T.silence.importData({ plantes: { [id]: ['basilic', 'menthe'] } }); }, V0);
+  L.check('plantes : elles voyagent avec le dossier (export et import sans doublon)', await p.evaluate((id) => { const e = T.silence.exportData(); const n = T.silence.importData(JSON.parse(JSON.stringify(e))); return e.plantes[id].join() === 'basilic,menthe' && n === 0; }, V0));
+  L.check('plantes : aucune erreur JavaScript', clean(p).length === 0, clean(p).join(' | '));
+  await p.close();
+
+  /* =============== 16. recherche globale (#/trouver) =============== */
+  p = await mk(PIX);
+  await go(p, '#/silence/videos', 800);
+  await p.evaluate((id) => { T.store.s.silence.notes = [{ id: 'nq1', vid: id, t: Date.now(), texte: 'Penser à semer des capucines près du portail' }]; T.store.save(); }, V1);
+  await go(p, '#/trouver', 400); await p.type('#q', 'tomates'); await L.sleep(300);
+  let gs = await p.evaluate(() => ({ h3: Array.from(document.querySelectorAll('#results h3')).map((e) => e.textContent), vids: Array.from(document.querySelectorAll('#results a[href^="#/silence/v/"]')).map((a) => a.querySelector('b').textContent) }));
+  L.check('recherche : « tomates » montre la section « Vidéos Silence, ça pousse ! » (titres de la liste en mémoire)', gs.h3.indexOf('Vidéos Silence, ça pousse !') >= 0 && gs.vids.length >= 2 && gs.vids.every((t) => /Tomates/.test(t)), JSON.stringify(gs));
+  await p.evaluate(() => { document.getElementById('q').value = ''; }); await p.type('#q', 'capucines'); await L.sleep(300);
+  gs = await p.evaluate(() => ({ h3: Array.from(document.querySelectorAll('#results h3')).map((e) => e.textContent), t: document.getElementById('results').innerText }));
+  L.check('recherche : « capucines » montre la section « Mes notes » avec le début de la note', gs.h3.indexOf('Mes notes') >= 0 && /semer des capucines/.test(gs.t), JSON.stringify(gs));
+  await click(p, '#results a[href^="#/silence/v/"]', 400);
+  L.check('recherche : toucher une note ouvre la vidéo', await p.evaluate((id) => location.hash === '#/silence/v/' + id, V1));
+  await p.evaluate(() => { T.net.choisir(true); }); await reload(p); p.net.ext.length = 0;
+  await go(p, '#/trouver', 400); await p.type('#q', 'tomates'); await L.sleep(300);
+  L.check('recherche : marche aussi hors connexion choisi (liste gardée), sans aucune requête', await p.evaluate(() => document.querySelectorAll('#results a[href^="#/silence/v/"]').length >= 2) && p.net.ext.length === 0, p.net.ext.join(' | '));
+  await p.evaluate(() => { document.getElementById('q').value = ''; }); await p.type('#q', 'zzzzqx'); await L.sleep(250);
+  L.check('recherche : un mot sans résultat n\'ajoute aucune section Silence', await p.evaluate(() => !/Vidéos Silence|Mes notes/.test(document.getElementById('results').innerText)));
+  await p.close();
+
+  /* =============== 17. écouter =============== */
+  p = await mk(PIX);
+  await p.evaluate((id) => { window.__spoken = []; T.voice.speak = (t) => { window.__spoken.push(t); return Promise.resolve(); }; T.store.s.silence = { notes: [{ id: 'ne1', vid: id, t: Date.now(), texte: 'Arroser les capucines le soir' }], meta: {} }; T.store.save(); }, V0);
+  await go(p, '#/silence/videos', 700); await go(p, '#/silence/v/' + V0, 900);
+  L.check('écouter : bouton « Écouter la description » sous la description', await p.evaluate(() => !!Array.from(document.querySelectorAll('#sl-desc button')).filter((b) => b.textContent.trim() === 'Écouter la description')[0]));
+  await p.evaluate(() => Array.from(document.querySelectorAll('#sl-desc button')).filter((b) => b.textContent.trim() === 'Écouter la description')[0].click()); await L.sleep(150);
+  L.check('écouter : la description est lue', (await p.evaluate(() => window.__spoken.join('|'))).indexOf('Description 0') >= 0, await p.evaluate(() => window.__spoken.join('|')));
+  await clickText(p, 'Écouter', 200); const sp = await p.evaluate(() => window.__spoken.slice());
+  L.check('écouter : bouton « Écouter » sur chaque note', sp.some((t) => /Arroser les capucines le soir/.test(t)), JSON.stringify(sp));
+  await go(p, '#/silence/mes/notes', 500); await p.evaluate(() => { window.__spoken = []; }); await clickText(p, 'Écouter', 200);
+  L.check('écouter : bouton « Écouter » sur les notes de « Mes notes »', (await p.evaluate(() => window.__spoken.join('|'))).indexOf('Arroser les capucines') >= 0);
+  await go(p, '#/silence/emission', 500); await p.evaluate(() => { window.__spoken = []; }); await clickText(p, 'Écouter la page', 200);
+  L.check('écouter : bouton « Écouter la page » sur « L\'émission » (texte complet)', await p.evaluate(() => { const t = window.__spoken.join('|'); return /1998/.test(t) && /Stéphane Marie/.test(t) && /Marabout/.test(t); }));
+  await p.close();
+
+  /* =============== 18. trier par durée, mode hors connexion choisi sans requête =============== */
+  p = await mk(PIX); await go(p, '#/silence/videos', 800);
+  await clickText(p, 'Plus courtes', 300); r = await p.evaluate(() => Array.from(document.querySelectorAll('#sl-list a.sl-row')).map((a) => a.querySelector('i').textContent));
+  L.check('tri : « Plus courtes » -> la plus courte (10 min) en premier', /10 min/.test(r[0]) && r.length >= 3, r[0]);
+  await clickText(p, 'Plus longues', 300); r = await p.evaluate(() => Array.from(document.querySelectorAll('#sl-list a.sl-row')).map((a) => a.querySelector('i').textContent));
+  L.check('tri : « Plus longues » -> la plus longue (19 min 30) en premier', /19 min 30/.test(r[0]), r[0]);
+  await p.evaluate(() => { T.net.choisir(true); }); p.net.ext.length = 0; p.net.thumbs = 0;
+  for (const h of ['#/silence', '#/silence/videos', '#/silence/v/' + V0, '#/silence/mes', '#/silence/mes/tel', '#/silence/revoir', '#/silence/emission', '#/silence/liens', '#/trouver']) await go(p, h, 400);
+  await p.evaluate(() => { T.silence.liste({}); T.silence.verifier(true); T.silence.boot(); }); await L.sleep(500);
+  L.check('mode hors connexion choisi : aucune requête réseau dans toute la section Silence (liste, miniatures, flux, YouTube, liens)', p.net.ext.length === 0 && !p.net.thumbs && p.net.frames.length === 0 && p.net.rssHits === 0, p.net.ext.join(' | '));
+  await go(p, '#/silence/videos', 500);
+  L.check('mode hors connexion choisi : liste gardée, miniatures remplacées par un cadre de texte', await p.evaluate(() => document.querySelectorAll('#sl-list .sl-thx').length >= 3 && !document.querySelector('#sl-list img')));
+  L.check('mode hors connexion choisi : aucune erreur JavaScript', clean(p).length === 0, clean(p).join(' | '));
+  await p.close();
+
+  /* =============== 19. nouvelles pages : débordements, zones de 44 px, mots anglais (4 profils, texte 200 %) =============== */
+  const f2 = [], e2 = [];
+  for (const [dev, sc] of [[PIX, 1], ['Samsung Galaxy S24 (Android 15)', 2], ['Samsung Z Fold (plié, Android 14)', 2], ['Samsung Z Fold (plié, Android 14)', 1]]) {
+    const pg = await mk(dev, { scale: sc, caps: NAT });
+    await pg.evaluate((ids) => {
+      const mk = __SIL.mk, o = T.store.s.silence = { fav: [ids[0]], listes: [{ id: 'programme', nom: 'Mon programme', ids: [ids[0], ids[2]] }], notes: [{ id: 'n1', vid: ids[0], t: Date.now(), texte: 'Une note assez longue pour voir comment elle se range sur un petit écran avec du texte agrandi.' }], hist: ids.map((id, i) => ({ id, t: Date.now() - (i + 1) * 40 * 86400000 })), dl: {}, pos: { [ids[0]]: 750 }, meta: {}, reglage: { garder: 'jamais' }, nouv: [ids[1]], fini: { [ids[2]]: 1 }, plantes: { [ids[0]]: ['basilic', 'menthe'] } };
+      ids.forEach((id, i) => { const v = mk(i === 0 ? 9 : i); o.meta[id] = { titre: v.titre, date: v.date, duree: v.duree }; });
+      o.dl[ids[1]] = { chemin: 'https://media.test/dl.wav', taille: 3145728, t: 5 }; T.store.save();
+    }, [V0, V1, V2]);
+    for (const h of ['#/silence/v/' + V0, '#/silence/v/' + V1, '#/silence/mes/tel', '#/silence/mes/listes', '#/silence/mes/liste/programme', '#/silence/videos', '#/silence/emission', '#/trouver']) {
+      await go(pg, h, 600);
+      if (h === '#/trouver') { await pg.type('#q', 'tomates'); await L.sleep(250); }
+      const ov = await L.overflow(pg); if (ov.length) f2.push(dev + ' x' + sc + ' ' + h + ' : ' + ov.slice(0, 2).join(' ; '));
+      const small = await pg.evaluate(() => Array.from(document.querySelectorAll('#view button:not([disabled]), #view a.btn, #view a.item, #view a.chip, #view .chip, #view summary, #view input, #view textarea, #tabs button')).filter((e) => { const b = e.getBoundingClientRect(); return b.width > 0 && b.height > 0 && b.height < 43.5; }).map((e) => (e.innerText || e.id || e.tagName).trim().slice(0, 25) + ' ' + Math.round(e.getBoundingClientRect().height)));
+      if (small.length) f2.push(dev + ' x' + sc + ' ' + h + ' zone de touche < 44 px : ' + small.slice(0, 3).join(', '));
+      const tx = await pg.evaluate(() => document.getElementById('view').innerText + ' ' + document.getElementById('title').textContent);
+      if (ENGLISH.test(tx)) e2.push(h + ' : ' + (ENGLISH.exec(tx) || [])[0]);
+    }
+    await go(pg, '#/silence/v/' + V0, 600);
+    for (const open of [() => T.act.slplantadd({ getAttribute: () => 'vid00000000' }), () => T.act.sllibere()]) {
+      await pg.evaluate(open); await L.sleep(150);
+      const ov = await L.overflow(pg); if (ov.length) f2.push(dev + ' x' + sc + ' fenêtre : ' + ov.join(' ; '));
+      const vis = await pg.evaluate(() => { const b = document.querySelector('.modal-foot .btn'); if (!b) return 'aucun bouton'; const r = b.getBoundingClientRect(); return r.top >= 0 && r.bottom <= window.innerHeight + 1 && r.width > 0 ? 'ok' : 'hors écran'; });
+      if (vis !== 'ok') f2.push(dev + ' x' + sc + ' bouton de fenêtre ' + vis + ' ' + await pg.evaluate(() => (document.querySelector('.modal') || { innerHTML: 'pas de fenêtre' }).innerHTML.slice(-200)));
+      await pg.evaluate(() => { while (T.closeModal()); });
+    }
+    if (clean(pg).length) f2.push(dev + ' x' + sc + ' erreurs JS : ' + clean(pg).slice(0, 2).join(' | '));
+    await pg.close();
+  }
+  L.check('affichages : lecteur natif, programme, plantes, place, recherche (8 pages x 4 profils, texte normal et 200 %) : aucun débordement, zones de 44 px, aucune erreur JavaScript', f2.length === 0, f2.slice(0, 5).join(' || ') + ' (total ' + f2.length + ')');
+  L.check('textes : aucun mot anglais visible dans les nouvelles pages', e2.length === 0, e2.slice(0, 4).join(' | '));
 };

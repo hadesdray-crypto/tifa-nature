@@ -64,7 +64,7 @@
     });
   }
   function viaEndpoint(r, txt) {
-    if (!F.endpoint || !/^https:\/\//i.test(F.endpoint) || navigator.onLine === false) return Promise.reject(new Error('non configuré'));
+    if (!F.endpoint || !/^https:\/\//i.test(F.endpoint) || navigator.onLine === false || (T.net && !T.net.ok())) return Promise.reject(new Error('non configuré'));
     var ctl = window.AbortController ? new AbortController() : null, to = setTimeout(function () { if (ctl) ctl.abort(); }, 10000);
     return fetch(F.endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ app: F.appNom, texte: txt, type: r.type, path: r.path, t: r.t }), signal: ctl ? ctl.signal : undefined })
       .then(function (x) { clearTimeout(to); if (!x.ok) throw new Error('http ' + x.status); return 'service'; }, function (e) { clearTimeout(to); throw e; });

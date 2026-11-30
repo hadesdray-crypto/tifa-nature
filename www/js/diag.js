@@ -125,7 +125,7 @@
     h += T.photoCard(D, 'diag', 'Ma plante est malade', 'Prenez une photo de la partie abîmée (facultatif), puis dites ce que vous voyez.');
     if (D.photo) h += '<label class="lbl">Que montre la photo ?</label><div class="chips">' + [['leaf', 'Feuille'], ['flower', 'Fleur'], ['fruit', 'Fruit'], ['bark', 'Tige'], ['auto', 'Je ne sais pas']].map(function (o) { return '<button class="chip' + (D.organ === o[0] ? ' on' : '') + '" data-act="dorgan" data-val="' + o[0] + '" aria-pressed="' + (D.organ === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div>';
     var st = T.plantnet.status();
-    if (D.photo) h += st === 'ok' ? '<p class="small muted">La photo sera analysée en ligne, en plus de vos réponses.</p>' : '<p class="small muted">Sans connexion ou service, la photo reste sur votre téléphone : le diagnostic se fait avec vos réponses.</p>';
+    if (D.photo) h += st === 'ok' ? '<p class="small muted" data-needs-net="1">La photo sera analysée en ligne, en plus de vos réponses.</p>' : (st === 'offline' ? '<p class="small muted">L\'analyse de la photo en ligne est en pause. La photo reste sur votre téléphone.</p>' + T.net.why('Le diagnostic se fait avec vos réponses.') : '<p class="small muted">Sans connexion ou service, la photo reste sur votre téléphone : le diagnostic se fait avec vos réponses.</p>');
     h += '</div>' + plantPicker();
     h += '<div class="card"><h3>Où voyez-vous le problème ?</h3><div class="chips">' + PARTS.map(function (p) { return '<button class="chip' + (D.parts[p[0]] ? ' on' : '') + '" data-act="dpart" data-p="' + p[0] + '" aria-pressed="' + !!D.parts[p[0]] + '">' + p[1] + '</button>'; }).join('') + '</div></div>';
     var shown = PARTS.filter(function (p) { return D.parts[p[0]]; });

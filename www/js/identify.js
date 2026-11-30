@@ -34,7 +34,7 @@
   PN.key = function () { var u = T.store && T.store.s && T.store.s.plantnet; return (u && u.key) || T.cfg.PLANTNET_API_KEY || ''; };
   PN.status = function () {
     if (!PN.key()) return 'nokey';
-    if (!T.native.online) return 'offline';
+    if (!(T.net ? T.net.ok() : T.native.online)) return 'offline';
     return 'ok';
   };
   PN.post = function (path, field, blob, organ) {
@@ -121,7 +121,7 @@
     if (online && I.photo) {
       h += '<label class="lbl">Que montre la photo ?</label><div class="chips">' + ORGANS.map(function (o) { return '<button class="chip' + (I.organ === o[0] ? ' on' : '') + '" data-act="organ" data-val="' + o[0] + '" aria-pressed="' + (I.organ === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div>';
       h += '<button class="btn primary block" data-act="identgo"' + (I.busy ? ' disabled' : '') + '>Reconnaître cette plante</button>';
-    } else if (st === 'offline') h += '<div class="notice warn">Pas de connexion internet : répondez simplement aux questions ci-dessous.</div>';
+    } else if (st === 'offline') h += '<div class="notice warn">' + (T.net.choisi() ? 'Mode hors connexion choisi' : 'Pas de connexion internet') + ' : répondez simplement aux questions ci-dessous.</div>' + (I.photo ? T.net.btn('Reconnaître cette plante', 'identgo', 'primary block', '', 'Le mode guidé ci-dessous marche sans connexion.') : '');
     else h += '<p class="muted small">Répondez aux questions : l\'application propose des pistes parmi ses fiches, sans connexion.</p>';
     if (I.busy) h += '<div class="spin-row">' + T.spin() + '</div>';
     if (I.error) h += '<div class="notice bad">' + T.esc(I.error) + '</div>';

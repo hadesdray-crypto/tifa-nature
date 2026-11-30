@@ -55,6 +55,7 @@
   U.check = function () {
     if (U.busy) return Promise.resolve(U.status);
     if (!U.configured()) { U.status = 'non_configure'; return Promise.resolve(U.status); }
+    if (T.net && !T.net.ok()) { U.status = 'hors_ligne'; return Promise.resolve(U.status); }
     return T.native.checkOnline().then(function (on) {
       if (!on) { U.status = 'hors_ligne'; return U.status; }
       U.status = 'verification';
@@ -184,7 +185,7 @@
   };
   U.autoCheck = function () {
     var every = (T.cfg.UPDATE_CHECK_EVERY_HOURS || 6) * 3600000;
-    if (!U.configured() || Date.now() - (T.store.s.lastCheck || 0) < every || T.licence && T.licence.blocked && T.licence.blocked()) return;
+    if (!U.configured() || (T.net && !T.net.ok()) || Date.now() - (T.store.s.lastCheck || 0) < every || T.licence && T.licence.blocked && T.licence.blocked()) return;
     U.check().then(function (st) { if (st === 'disponible' && U.manifest && !T.modalStack.length) U.showModal(U.manifest); });
   };
 
@@ -193,9 +194,10 @@
   T.route(/^\/maj$/, 'plus', function () {
     var o = ota(), h = '<div class="card"><h2>Mises à jour</h2><dl class="kv"><dt>Version</dt><dd>' + T.esc(T.cfg.VERSION_WEB) + '</dd><dt>Dernière recherche</dt><dd>' + (T.store.s.lastCheck ? new Date(T.store.s.lastCheck).toLocaleString('fr-FR') : 'jamais') + '</dd></dl>';
     var msg = U.status === 'erreur' ? U.error : (MSG[U.status] || '');
+    if (U.status === 'hors_ligne' && T.net.choisi()) msg = 'Mode hors connexion choisi : aucune recherche n\'est faite.';
     if (msg) h += '<div class="notice ' + (U.status === 'a_jour' ? 'ok' : (U.status === 'erreur' || U.status === 'hors_ligne' ? 'warn' : '')) + '">' + T.esc(msg) + '</div>';
     if (U.status === 'verification') h += '<div class="spin-row">' + T.spin() + '</div>';
-    h += '<button class="btn primary block" data-act="majcheck">Rechercher une mise à jour</button>';
+    h += T.net.btn('Rechercher une mise à jour', 'majcheck', 'primary block', '', 'Votre version actuelle continue de marcher normalement.');
     if (U.status === 'disponible' && U.manifest) h += '<button class="btn block" style="margin-top:.6rem" data-act="majshow">Voir la mise à jour (version ' + T.esc(U.manifest.version || U.manifest.versionCode) + ')</button>';
     h += '<p class="small muted" style="margin-top:.8rem">Les mises à jour se font directement ici, sans réinstaller l\'application. Vos pots et réglages sont conservés.</p></div>';
     if (o.previous && supported()) h += '<div class="card"><h3>Revenir en arrière</h3><p class="small">Si la nouvelle version vous pose problème, vous pouvez retrouver la précédente.</p><button class="btn danger" data-act="majback">Revenir à la version précédente</button></div>';

@@ -96,6 +96,8 @@
       var ml = S.maladies(q), cl = S.conseils(q);
       if (ml.length) h += '<h3>Maladies et problèmes</h3>' + ml.map(function (m) { return '<a class="item" href="#/maladie/' + T.esc(m.id) + '"><b>' + T.esc(m.nom) + '</b><i>' + T.esc(m.resume) + '</i></a>'; }).join('');
       if (cl.length) h += '<h3>Conseils</h3>' + cl.map(function (c) { return '<a class="item" href="#/conseil/' + T.esc(c.id) + '"><b>' + T.esc(c.titre) + '</b><i>' + T.esc(T.THEMES[c.theme] || '') + '</i></a>'; }).join('');
+      /* Silence, ça pousse ! : titres des vidéos déjà en mémoire et mes notes (marche sans connexion) */
+      if (T.silence && T.silence.rechercheHtml) { try { h += T.silence.rechercheHtml(q); } catch (e) { /* la recherche des plantes reste complète */ } }
     }
     return h;
   };
