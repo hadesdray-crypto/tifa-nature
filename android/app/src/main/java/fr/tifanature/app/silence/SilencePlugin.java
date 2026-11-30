@@ -1,6 +1,11 @@
 package fr.tifanature.app.silence;
 
+import android.content.Intent;
 import android.os.Handler;
+
+import androidx.activity.result.ActivityResult;
+
+import com.getcapacitor.annotation.ActivityCallback;
 import android.os.Looper;
 
 import com.getcapacitor.JSArray;
@@ -21,6 +26,16 @@ public class SilencePlugin extends Plugin {
     private final SilenceCore core = new SilenceCore();
     private final ExecutorService travail = Executors.newFixedThreadPool(2);
     private final ExecutorService enregistrement = Executors.newSingleThreadExecutor();
+
+    @Override
+    public void load() {
+        /* jetons de preuve demandés par YouTube (repris de YouPub) : sans eux certains flux sont coupés */
+        try {
+            SilenceCore.init();
+            fr.tifanature.app.silence.potoken.PoTokenProviderImpl.INSTANCE.install(getContext());
+            org.schabi.newpipe.extractor.services.youtube.extractors.YoutubeStreamExtractor.setPoTokenProvider(fr.tifanature.app.silence.potoken.PoTokenProviderImpl.INSTANCE);
+        } catch (Throwable e) { Guard.log("poToken : installation impossible " + e); }
+    }
 
     private File dossier() { File d = new File(getContext().getFilesDir(), "silence"); d.mkdirs(); return d; }
 
@@ -68,24 +83,69 @@ public class SilencePlugin extends Plugin {
     public void telecharger(PluginCall call) {
         final String id = call.getString("id");
         if (id == null || !id.matches("[A-Za-z0-9_-]{6,20}")) { call.reject("identifiant de vidéo invalide"); return; }
-        call.setKeepAlive(false);
+        final boolean hd = "720".equals(call.getString("qualite", "360"));
         enregistrement.execute(() -> {
             final Handler h = new Handler(Looper.getMainLooper());
             final long[] dernier = { -1 };
             try {
                 File f = new File(dossier(), id + ".mp4");
-                long taille = core.telecharger(id, f, (fait, total) -> {
-                    int pc = total > 0 ? (int) (fait * 100 / total) : 0;
+                SilenceCore.Progres pr = (fait, total) -> {
+                    int pc = total > 0 ? (int) Math.min(99, fait * 100 / total) : 0;
                     if (pc != dernier[0]) {
                         dernier[0] = pc;
                         JSObject e = new JSObject(); e.put("id", id); e.put("pourcent", pc);
                         h.post(() -> notifyListeners("progression", e));
                     }
-                });
+                };
+                long taille;
+                if (hd) {
+                    File v = new File(dossier(), id + ".v.tmp"), a = new File(dossier(), id + ".a.tmp"), o = new File(dossier(), id + ".mp4.part");
+                    try {
+                        core.telechargerHD(id, v, a, pr);
+                        Assembleur.assembler(v, a, o);
+                        if (f.exists()) f.delete();
+                        if (!o.renameTo(f)) throw new java.io.IOException("enregistrement impossible");
+                    } finally { v.delete(); a.delete(); o.delete(); }
+                    taille = f.length();
+                } else taille = core.telecharger(id, f, pr);
+                JSObject fin = new JSObject(); fin.put("id", id); fin.put("pourcent", 100);
+                h.post(() -> notifyListeners("progression", fin));
                 JSObject r = new JSObject(); r.put("chemin", "file://" + f.getAbsolutePath()); r.put("taille", taille);
                 call.resolve(r);
             } catch (Throwable e) { call.reject("Enregistrement impossible : " + e.getMessage()); }
         });
+    }
+
+    @PluginMethod
+    public void capacites(PluginCall call) {
+        JSObject r = new JSObject(); r.put("lecteur", true); r.put("hd", true); call.resolve(r);
+    }
+
+    /** Ouvre le lecteur plein écran ; se résout à la fermeture avec { position (secondes), fini }. */
+    @PluginMethod
+    public void lire(PluginCall call) {
+        final String id = call.getString("id");
+        if (id == null || !id.matches("[A-Za-z0-9_-]{6,20}")) { call.reject("identifiant de vidéo invalide"); return; }
+        double posS = call.getDouble("position", 0.0);
+        String chemin = call.getString("chemin");
+        File local = new File(dossier(), id + ".mp4");
+        if (chemin == null && local.exists()) chemin = "file://" + local.getAbsolutePath();
+        Intent it = new Intent(getContext(), LecteurActivity.class);
+        it.putExtra("id", id);
+        it.putExtra("position", (long) (posS * 1000));
+        it.putExtra("qualite", call.getString("qualite", "720"));
+        if (chemin != null) it.putExtra("chemin", chemin);
+        startActivityForResult(call, it, "lectureFinie");
+    }
+
+    @ActivityCallback
+    private void lectureFinie(PluginCall call, ActivityResult res) {
+        if (call == null) return;
+        JSObject r = new JSObject();
+        Intent d = res.getData();
+        r.put("position", d != null ? d.getLongExtra("position", 0) / 1000.0 : 0);
+        r.put("fini", d != null && d.getBooleanExtra("fini", false));
+        call.resolve(r);
     }
 
     @PluginMethod
@@ -94,7 +154,7 @@ public class SilencePlugin extends Plugin {
         if (id == null || !id.matches("[A-Za-z0-9_-]{6,20}")) { call.reject("identifiant de vidéo invalide"); return; }
         File f = new File(dossier(), id + ".mp4");
         boolean ok = !f.exists() || f.delete();
-        new File(dossier(), id + ".mp4.part").delete();
+        new File(dossier(), id + ".mp4.part").delete(); new File(dossier(), id + ".v.tmp").delete(); new File(dossier(), id + ".a.tmp").delete();
         JSObject r = new JSObject(); r.put("ok", ok); call.resolve(r);
     }
 
