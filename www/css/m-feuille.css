@@ -17,7 +17,7 @@
 .fe-svg[data-mood="dort"] .fe-z { display: inline; }
 .fe-off, .fe-away { visibility: hidden !important; pointer-events: none !important; }
 .fe-badge { position: absolute; top: -4px; right: -4px; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 11px; background: var(--bad); color: var(--bg); font: 700 13px/22px var(--sans); text-align: center; box-shadow: 0 1px 3px rgba(0, 0, 0, .35); }
-.fe-bub { position: fixed; z-index: 42; display: flex; flex-direction: column; background: var(--card); color: var(--text); border: 2px solid var(--primary); border-radius: 1.1rem; box-shadow: 0 6px 20px rgba(0, 0, 0, .28); padding: .7rem .8rem; font-size: 1rem; line-height: 1.4; }
+.fe-bub { position: relative; flex: 0 0 auto; margin: .35rem .6rem; max-height: 38vh; z-index: 42; display: flex; flex-direction: column; background: var(--card); color: var(--text); border: 2px solid var(--primary); border-radius: 1.1rem; padding: .6rem .8rem; font-size: 1rem; line-height: 1.4; }
 .fe-bt { flex: 1 1 auto; overflow-y: auto; -webkit-overflow-scrolling: touch; min-height: 1.5rem; }
 .fe-br { flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: .45rem; margin-top: .55rem; }
 .fe-bb { flex: 1 1 6rem; min-height: 2.75rem; padding: .3rem .8rem; border-radius: 999px; border: 2px solid var(--primary); background: var(--card); color: var(--primary-d); font: inherit; font-weight: 700; }
@@ -40,4 +40,7 @@
 @media (prefers-reduced-motion: reduce) { .fe-body, .fe.hop .fe-body { animation: none !important; } .fe-pu, .fe-eo { transition: none !important; } }
 @media print { .fe, .fe-bub, .fe-menu, .fe-back, .fe-pill { display: none !important; } }
 /* une bulle sans bouton se range seule : elle laisse passer les touchers vers l'écran */
-.fe-bub[data-btns="0"] { pointer-events: none; }
+.fe-bub[data-btns="0"] { pointer-events: auto; }
+.fe-bub.fe-away { display: none !important; }
+
+.fe.fe-glide { transition: none; }

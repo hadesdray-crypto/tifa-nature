@@ -1,7 +1,12 @@
 {
  "changes": [
-  "Vérification du contenu : 13 plantes comestibles ont maintenant leurs sources (pensée, primevère, bleuet, souci, rosiers, lavande, camomille romaine, dahlia, bégonia, asperge, figuier, pommier colonnaire).",
-  "Des précautions ont été ajoutées sur certaines plantes (par exemple dahlia et bégonia, à consommer avec prudence). Rien n'a été retiré.",
-  "Bouton « ? » pour signaler un souci : voir la mise à jour précédente."
+  "Premier lancement plus simple : une seule page de bienvenue. La petite visite avec Feuille est proposée, sans obligation.",
+  "Accueil plus léger : 4 grandes actions (Reconnaître une plante, Ma plante est malade, Mon jardin, Conseils). Tout le reste est rangé dans « Plus de choses », rien n'a disparu.",
+  "Reconnaître une plante en 3 étapes claires : la photo, le résultat, que faire ensuite. La clé Pl@ntNet devient une simple possibilité, dans « Pour aller plus loin ».",
+  "Feuille ne cache plus les boutons : elle se pousse sur une place libre, et ses bulles prennent leur propre place au-dessus des boutons du bas.",
+  "Réglages : nouveau bouton « Effacer ou ajouter des voix » qui ouvre l'écran Android des voix, pour libérer de la place.",
+  "Sources officielles ajoutées sur les maladies, les insectes et les gestes du jardinier.",
+  "Corrections sur la capucine et l'hortensia.",
+  "Chargements plus discrets (un petit rond qui tourne) et messages qui ne recouvrent plus rien."
  ]
 }

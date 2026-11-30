@@ -14,6 +14,17 @@
   }
   function errorPage() { return { title: 'Tifa Nature', html: '<div class="card"><h2>Oups</h2><p>Cette page n\'a pas pu s\'afficher. Revenez à l\'accueil, tout est conservé.</p><a class="btn primary block" href="#/accueil">Retour à l\'accueil</a></div>' }; }
 
+  /* Titre d'en-tête sur une seule ligne : la taille s'adapte, jamais de coupure au milieu d'un mot. */
+  T.fitTitle = function () {
+    var h = document.getElementById('title'); if (!h) return;
+    h.style.fontSize = ''; h.style.whiteSpace = 'nowrap';
+    var base = parseFloat(window.getComputedStyle(h).fontSize) || 20, min = base * 0.72, fs = base, guard = 0;
+    while (h.scrollWidth > h.clientWidth + 1 && fs > min && guard++ < 40) { fs -= 0.5; h.style.fontSize = fs + 'px'; }
+    h.style.textOverflow = h.scrollWidth > h.clientWidth + 1 ? 'ellipsis' : '';
+    h.style.overflow = 'hidden';
+  };
+  window.addEventListener('resize', function () { if (T.fitTitle) T.fitTitle(); });
+
   T.render = function (keep) {
     var view = document.getElementById('view'), top = view.scrollTop, p = parseHash(), res = null, r = null, i, m;
     if (T.licence && T.licence.blocked() && !LICENCE_OK.test(p.path)) { p = { path: '/licence', query: {} }; history.replaceState(null, '', '#/licence'); }
@@ -27,6 +38,7 @@
     document.getElementById('btn-back').hidden = !!r.root;
     TABS.forEach(function (t) { var b = document.querySelector('#tabs [data-tab="' + t + '"]'); if (b) { b.classList.toggle('on', t === r.tab); b.setAttribute('aria-current', t === r.tab ? 'page' : 'false'); } });
     view.scrollTop = keep ? top : 0;
+    T.fitTitle();
     if (res.after) res.after();
   };
   window.addEventListener('hashchange', function () { T.voice.stop(); T.render(); });
@@ -62,28 +74,26 @@
   }
   T.onBack = onBack;
 
-  /* ---------- Première ouverture ---------- */
+  /* ---------- Première ouverture : une seule carte d'accueil ---------- */
   function onboarding() {
-    var step = 0, m;
-    var steps = [
-      { t: 'Bienvenue dans Tifa Nature', h: '<p>Votre compagnon de jardinage pour la maison et la petite cour.</p><ul><li>Reconnaître une plante avec une photo</li><li>Comprendre pourquoi elle est malade, et que faire</li><li>Placer chaque pot au soleil ou à l\'ombre</li><li>Des conseils simples, mois par mois</li></ul>' },
-      { t: 'Feuille, votre compagne', h: '<p>Feuille est là pour vous aider partout : elle explique chaque écran, vous prévient du gel ou de l\'arrosage, et vous guide pour rempoter ou faire des boutures.</p><ul><li>Touchez-la pour son menu</li><li>Vous pouvez la déplacer, la ranger, la rappeler</li><li>Elle parle, et vous choisissez sa voix (fille ou garçon)</li></ul><p class="small muted">Tout se règle dans « Plus », puis « Feuille ».</p>' },
-      { t: 'Comment s\'en servir', h: '<ol class="steps"><li>Les boutons du bas changent de section.</li><li>Touchez « Écouter » pour entendre un conseil.</li><li>Tout marche sans internet, sauf l\'analyse de photo et les mises à jour.</li><li>Le menu « Plus » règle la taille du texte et la voix.</li></ol>' },
-      { t: 'Les accès du téléphone', h: '<p>Pour tout faire marcher, l\'application demande <b>une seule fois</b> : l\'appareil photo (reconnaître une plante), le micro (écouter le jardin), le Bluetooth (sondes de plantes) et les capteurs. Vous pouvez refuser : le reste marche quand même.</p><p class="small muted">Vos photos restent sur votre téléphone. Elles ne partent que si vous demandez une analyse, avec internet.</p>' }
-    ];
-    function show() {
-      var s = steps[step], last = step === steps.length - 1, btns = [];
-      if (step > 0) btns.push({ label: 'Précédent', close: false, onClick: function () { step -= 1; show(); return false; } });
-      if (!last) btns.push({ label: 'Suivant', primary: true, close: false, onClick: function () { step += 1; show(); return false; } });
-      else btns.push({ label: 'Autoriser et commencer', primary: true, close: false, onClick: function () { finish(); return false; } });
-      if (!m) m = T.modal({ title: s.t, html: s.h, dismissable: false, buttons: btns });
-      else { m.el.querySelector('.modal-head h2').textContent = s.t; m.setBody(s.h); m.setButtons(btns); }
+    var m, done = false;
+    function finish(withTour) {
+      if (done) return; done = true;
+      var st = T.store.s; st.flags.onboarded = true;
+      st.feuille = (st.feuille && typeof st.feuille === 'object' && !Array.isArray(st.feuille)) ? st.feuille : {};
+      if (!withTour) st.feuille.tourDone = true;
+      T.store.save(); m.close(); T.render();
+      if (withTour && T.feuille && T.feuille.tour) setTimeout(function () { try { T.feuille.tour(); } catch (e) {} }, 400);
     }
-    function finish() {
-      var st = T.store.s; st.flags.onboarded = true; T.store.save();
-      T.native.askPermissionsOnce().then(function () {}, function () {}).then(function () { try { return T.labo && T.labo.askAll ? T.labo.askAll() : null; } catch (e) { return null; } }).then(function () {}, function () {}).then(function () { m.close(); T.render(); });
-    }
-    show();
+    m = T.modal({
+      title: 'Bienvenue dans Tifa Nature',
+      html: '<p>Votre compagnon de jardinage pour la maison et la petite cour.</p><ul><li>Reconnaître une plante avec une photo</li><li>Comprendre pourquoi elle est malade, et que faire</li><li>Des conseils simples, mois par mois</li></ul><p class="small muted">Tout marche sans internet, sauf l\'analyse de photo et les mises à jour. L\'appareil photo ou le micro ne sont demandés qu\'au moment où vous en avez besoin, une seule fois.</p><p class="small muted">Feuille, votre compagne, peut vous faire une petite visite de 3 étapes. C\'est facultatif.</p>',
+      dismissable: false,
+      buttons: [
+        { label: 'Commencer', primary: true, close: false, onClick: function () { finish(false); return false; } },
+        { label: 'Visite rapide avec Feuille', close: false, onClick: function () { finish(true); return false; } }
+      ]
+    });
   }
 
   /* ---------- Démarrage ---------- */

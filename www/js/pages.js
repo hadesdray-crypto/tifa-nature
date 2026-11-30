@@ -12,12 +12,17 @@
     var dn = new Date(), JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
     h += '<div class="hero"><h2>' + hello + '</h2><p class="date">' + JOURS[dn.getDay()] + ' ' + dn.getDate() + ' ' + T.MOIS[dn.getMonth()].toLowerCase() + '</p><p>Votre petit jardin, en toute sérénité.</p><a class="search-fake" href="#/trouver">Chercher une plante ou un conseil…</a></div>';
     var now = T.monthNow(), sow = T.D.plantes.filter(function (p) { return (p.semis || []).indexOf(now) >= 0 || (p.plantation || []).indexOf(now) >= 0; }).slice(0, 14);
-    if (sow.length) h += '<div class="strip-h"><h2>À semer ou planter maintenant</h2><a href="#/calendrier">Calendrier</a></div><div class="strip">' + sow.map(function (p) { return '<a href="#/plante/' + T.esc(p.id) + '" class="' + ((p.semis || []).indexOf(now) >= 0 ? '' : 'k-plant') + '"><b>' + T.esc(p.nom) + '</b><i>' + ((p.semis || []).indexOf(now) >= 0 ? 'Semis' : 'Plantation') + '</i></a>'; }).join('') + '</div>';
+    /* Quatre grosses actions */
     h += '<div class="big-grid">' +
-      '<a class="big t3" href="#/dossier"><b>Mon jardin</b><span>Mes plantes, mes soins, mon carnet</span></a>' +
       '<a class="big t1" href="#/photo"><b>Reconnaître une plante</b><span>Avec une photo</span></a>' +
       '<a class="big t2" href="#/maladie"><b>Ma plante est malade</b><span>Cause et solution</span></a>' +
-      '<a class="big t5" href="#/trouver"><b>Chercher une plante</b><span>' + T.D.plantes.length + ' fiches</span></a></div>';
+      '<a class="big t3" href="#/dossier"><b>Mon jardin</b><span>Mes plantes, mes soins, mon carnet</span></a>' +
+      '<a class="big t5" href="#/conseils"><b>Conseils</b><span>Guides et calendrier du mois</span></a></div>';
+    if (due) h += '<a class="item" href="#/pots"><b>' + due + ' pot' + (due > 1 ? 's' : '') + ' à vérifier</b><i>Voir l\'arrosage dans Mes pots</i></a>';
+    /* Tout le reste, replié : rien ne disparaît */
+    h += '<details class="more" id="home-more"><summary>Plus de choses</summary>';
+    h += '<a class="item" href="#/trouver"><b>Chercher une plante</b><i>' + T.D.plantes.length + ' fiches</i></a>';
+    if (sow.length) h += '<div class="strip-h"><h2>À semer ou planter maintenant</h2><a href="#/calendrier">Calendrier</a></div><div class="strip">' + sow.map(function (p) { return '<a href="#/plante/' + T.esc(p.id) + '" class="' + ((p.semis || []).indexOf(now) >= 0 ? '' : 'k-plant') + '"><b>' + T.esc(p.nom) + '</b><i>' + ((p.semis || []).indexOf(now) >= 0 ? 'Semis' : 'Plantation') + '</i></a>'; }).join('') + '</div>';
     h += '<h2 class="sect">Apprendre et découvrir</h2><div class="big-grid">' +
       '<a class="big t6" href="#/engrais"><b>Engrais et astuces maison</b><span>Marc de café, purin, compost…</span></a>' +
       '<a class="big t2" href="#/gestes"><b>Gestes du jardinier</b><span>' + esc2(sf(function () { var g = T.gestes.suggestionPourLeMois(); g = g && (g.titre || (g[0] && g[0].titre)); return g ? 'Ce mois-ci : ' + g : 'Rempotage, boutures…'; }, 'Rempotage, boutures…')) + '</span></a>' +
@@ -36,9 +41,9 @@
     h += '<a class="item" href="#/meteo"><b>Météo du jardin</b><i>' + T.esc(al || 'Gel, canicule, pluie : les alertes') + '</i></a>';
     h += '<a class="item" href="#/calculs"><b>Calculettes</b><i>Arrosage, terreau, engrais, distances, pH</i></a>';
     if (!sf(function () { return T.store.s.settings.region; }, '')) h += '<a class="item" href="#/calendrier"><b>Choisir ma région</b><i>Les dates s\'adaptent à votre climat</i></a>';
-    if (due) h += '<a class="item" href="#/pots"><b>' + due + ' pot' + (due > 1 ? 's' : '') + ' à vérifier</b><i>Voir l\'arrosage dans Mes pots</i></a>';
     if (cm) h += '<div class="card"><h3>Ce mois-ci : ' + T.esc(cm.nom) + '</h3><p>' + T.esc(cm.resume) + '</p><ul>' + T.list(cm.aFaire.slice(0, 3)) + '</ul><a class="btn block" href="#/calendrier/' + cm.mois + '">Voir tout le mois</a></div>';
     if (tip) h += '<h2>Conseil du jour</h2>' + T.learn.tipCard(tip);
+    h += '</details>';
     return { title: 'Tifa Nature', html: h };
   }, true);
 
@@ -46,7 +51,7 @@
   function link(href, t, s) { return '<a class="item" href="' + href + '"><b>' + T.esc(t) + '</b>' + (s ? '<i>' + T.esc(s) + '</i>' : '') + '</a>'; }
   T.route(/^\/plus$/, 'plus', function () {
     var h = '<div class="hero"><h2>Plus</h2><p>Réglages, aide et informations.</p></div>';
-    h += link('#/feuille', 'Feuille, mon compagnon', 'Voix, présence, alertes, garçon ou fille') + link('#/gestes', 'Gestes du jardinier', 'Rempotage, boutures, semis…') + link('#/labo', 'Labo des plantes', 'Écouter, mesurer la lumière, le soleil') + link('#/insectes', 'Insectes du jardin', 'Amis et indésirables') + link('#/assiette', 'Dans l\'assiette', 'Plantes comestibles et recettes') + link('#/labo/decouvertes', 'Découvertes sur les plantes', 'Les faits les plus surprenants') + link('#/signalements', 'Mes signalements', 'Un problème ? Dites-le depuis le bouton ?') + link('#/dossier', 'Mon jardin', 'Mes plantes, mes soins, mon carnet') + link('#/engrais', 'Engrais et astuces maison', 'Naturels, à fabriquer, à éviter') + link('#/musique', 'Musique et ambiances', 'Vos titres, pluie, oiseaux') + link('#/jardin', 'Mon jardin', 'Plan de la cour') + link('#/planning', 'Mon planning', 'Tâches et rappels') + link('#/carnet', 'Carnet de culture', 'Notes et photos') + link('#/assistant', 'Poser une question', 'Assistant sans connexion') + link('#/meteo', 'Météo du jardin', 'Alertes gel, chaleur, pluie') + link('#/calculs', 'Calculettes', 'Arrosage, terreau, engrais, pH') + link('#/calendrier', 'Calendrier et ma région', 'Dates adaptées au climat') + link('#/reglages', 'Réglages', 'Taille du texte, apparence, voix') + link('#/aide', 'Comment ça marche', 'Le tour de l\'application') +
+    h += link('#/feuille', 'Feuille, mon compagnon', 'Voix, présence, alertes, garçon ou fille') + link('#/gestes', 'Gestes du jardinier', 'Rempotage, boutures, semis…') + link('#/labo', 'Labo des plantes', 'Écouter, mesurer la lumière, le soleil') + link('#/insectes', 'Insectes du jardin', 'Amis et indésirables') + link('#/assiette', 'Dans l\'assiette', 'Plantes comestibles et recettes') + link('#/labo/decouvertes', 'Découvertes sur les plantes', 'Les faits les plus surprenants') + link('#/signalements', 'Mes signalements', 'Un problème ? Dites-le depuis le bouton ?') + link('#/dossier', 'Mon jardin', 'Mes plantes, mes soins, mon carnet') + link('#/engrais', 'Engrais et astuces maison', 'Naturels, à fabriquer, à éviter') + link('#/musique', 'Musique et ambiances', 'Vos titres, pluie, oiseaux') + link('#/jardin', 'Plan de la cour', 'Où poser chaque pot') + link('#/planning', 'Mon planning', 'Tâches et rappels') + link('#/carnet', 'Carnet de culture', 'Notes et photos') + link('#/assistant', 'Poser une question', 'Assistant sans connexion') + link('#/meteo', 'Météo du jardin', 'Alertes gel, chaleur, pluie') + link('#/calculs', 'Calculettes', 'Arrosage, terreau, engrais, pH') + link('#/calendrier', 'Calendrier et ma région', 'Dates adaptées au climat') + link('#/reglages', 'Réglages', 'Taille du texte, apparence, voix') + link('#/aide', 'Comment ça marche', 'Le tour de l\'application') +
       link('#/aide-installation', 'Si l\'installation ou l\'appli est bloquée', 'Samsung, Play Protect, économie de batterie') +
       link('#/maj', 'Mises à jour', 'Rechercher une nouvelle version') + link('#/licence', 'Licence', T.licence.valid ? 'Activée' : 'Activation') +
       link('#/legal/mentions', 'Mentions légales') + link('#/legal/cgu', 'Conditions d\'utilisation') + link('#/legal/confidentialite', 'Politique de confidentialité') + link('#/apropos', 'À propos');
@@ -63,15 +68,21 @@
     h += '<div class="card"><h2>Taille du texte</h2>' + seg('setscale', [[1, 'Normal'], [1.2, 'Grand'], [1.4, 'Très grand']], s.scale) + '<p class="muted small">Le texte s\'adapte aussi à la taille réglée dans votre téléphone.</p></div>';
     h += '<div class="card"><h2>Apparence</h2><p class="muted small">Choisissez l\'ambiance qui vous détend. Le style Zen est celui d\'origine.</p>' + seg('settheme', [['zen', 'Zen'], ['foret', 'Forêt'], ['sable', 'Sable'], ['nuit', 'Nuit']], s.theme) + '</div>';
     h += '<div class="card"><h2>Voix</h2><p>Les boutons « Écouter » lisent les conseils à voix haute.</p>' + seg('voiceon', [['1', 'Voix activée'], ['0', 'Voix coupée']], s.voiceOn ? '1' : '0');
-    if (!V.available()) h += '<div class="notice warn">Aucune voix n\'a été trouvée sur ce téléphone. Dans les réglages Android, cherchez « Synthèse vocale » et installez « Synthèse vocale Google » avec la langue française.</div>';
-    else {
-      if (V.voices.length) {
-        h += '<p class="muted small">Choisissez une voix de fille ou de garçon, sans ou avec connexion. Faites défiler : la voix se fait entendre.</p><div id="vw-box"></div>';
-        h += '<div class="notice"><b>Libérer de la place :</b> les voix sont stockées par Android. Dans les réglages du téléphone, cherchez « Synthèse vocale » (ou « Sortie de synthèse vocale »), touchez la roue dentée du moteur « Google », puis « Installer les données vocales » : vous pouvez y supprimer les langues inutiles.</div>';
-        if (!V.voices.some(function (v) { return /^fr/i.test(v.lang); })) h += '<div class="notice warn">Aucune voix française trouvée. Installez la langue française dans « Synthèse vocale » des réglages Android.</div>';
-      } else h += '<p class="muted">La voix par défaut du téléphone sera utilisée.</p>' + '<label class="lbl">Vitesse de lecture</label>' + seg('setrate', [[0.8, 'Lente'], [0.95, 'Normale'], [1.15, 'Rapide']], s.rate) + '<button class="btn primary block" style="margin-top:.6rem" data-act="voicetest">Écouter un exemple</button>';
+    var wheel = V.available() && V.voices.length > 0;
+    if (!V.available()) h += '<div class="notice warn">Aucune voix n\'a été trouvée sur ce téléphone. Touchez « Effacer ou ajouter des voix » ci-dessous, puis installez « Synthèse vocale Google » avec la langue française.</div>';
+    else if (wheel) {
+      h += '<p class="muted small">Choisissez une voix de fille ou de garçon, sans ou avec connexion. Faites défiler : la voix se fait entendre.</p><div id="vw-box"></div>';
+      if (!V.voices.some(function (v) { return /^fr/i.test(v.lang); })) h += '<div class="notice warn">Aucune voix française trouvée. Touchez « Effacer ou ajouter des voix » ci-dessous pour installer le français.</div>';
+    } else h += '<p class="muted">La voix par défaut du téléphone sera utilisée.</p>';
+    if (!wheel) {
+      /* grave/aigu et vitesse restent visibles même sans voix installée */
+      h += '<label class="lbl" for="vs-pitch">Plus grave ou plus aiguë : <b id="vs-pitch-v">' + Math.round((s.pitch || 1) * 100) + ' %</b></label><input id="vs-pitch" class="field" type="range" min="0.3" max="2" step="0.05" value="' + (s.pitch || 1) + '" data-input="setpitch" aria-label="Plus grave ou plus aiguë">' +
+        '<label class="lbl">Vitesse de lecture</label>' + seg('setrate', [[0.8, 'Lente'], [0.95, 'Normale'], [1.15, 'Rapide']], s.rate) +
+        '<button class="btn primary block" style="margin-top:.6rem" data-act="voicetest">Écouter un exemple</button>';
     }
-    h += '</div><div class="card"><h2>Mes données</h2><p class="muted small">Vos pots et réglages restent uniquement sur votre téléphone.</p><button class="btn danger" data-act="resetdata">Effacer mes pots et réglages</button></div>';
+    h += '<button class="btn block" style="margin-top:.6rem" data-act="voicesettings">Effacer ou ajouter des voix</button>';
+    h += '<p class="muted small">Les voix sont stockées par Android. Ce bouton ouvre l\'écran du téléphone où l\'on installe ou supprime des langues vocales. Sinon : réglages du téléphone, « Synthèse vocale », roue dentée du moteur « Google », « Installer les données vocales ».</p>';
+    h += '</div><div class="card"><h2>Mises à jour</h2><p class="muted small">Version ' + T.esc(T.cfg.VERSION_WEB) + '. Rechercher une nouvelle version de l\'application.</p><a class="btn block" href="#/maj">Mises à jour</a></div><div class="card"><h2>Mes données</h2><p class="muted small">Vos pots et réglages restent uniquement sur votre téléphone.</p><button class="btn danger" data-act="resetdata">Effacer mes pots et réglages</button></div>';
     return { title: 'Réglages', html: h, after: function () { T.voiceWheel(document.getElementById('vw-box')); } };
   });
   T.act.setscale = function (el) { T.set().scale = parseFloat(el.getAttribute('data-val')) || 1; T.store.save(); T.applyDisplay(); T.render(true); };
@@ -81,6 +92,13 @@
   T.act.hidevoice = function (el) { var s = T.set(), id = el.getAttribute('data-id'); s.hiddenVoices = (s.hiddenVoices || []).filter(function (x) { return x !== id; }); if (T.voice.visible().length > 1) s.hiddenVoices.push(id); T.store.save(); T.render(true); };
   T.act.showvoice = function (el) { var s = T.set(), id = el.getAttribute('data-id'); s.hiddenVoices = (s.hiddenVoices || []).filter(function (x) { return x !== id; }); T.store.save(); T.render(true); };
   T.act.setrate = function (el) { T.set().rate = parseFloat(el.getAttribute('data-val')) || 0.95; T.store.save(); T.render(true); T.voice.speak('Voici la vitesse de lecture choisie.'); };
+  T.input.setpitch = function (el) { T.set().pitch = parseFloat(el.value) || 1; T.store.save(); var o = document.getElementById('vs-pitch-v'); if (o) o.textContent = Math.round(T.set().pitch * 100) + ' %'; };
+  T.act.voicesettings = function () {
+    T.native.openVoiceSettings().then(function (ok) {
+      if (ok) return;
+      T.modal({ title: 'Effacer ou ajouter des voix', html: '<p>Sur ce téléphone, ouvrez les réglages d\'Android :</p><ol class="steps"><li>Cherchez « Synthèse vocale » (ou « Sortie de synthèse vocale »).</li><li>Touchez la roue dentée à côté du moteur « Google ».</li><li>Touchez « Installer les données vocales » : choisissez le français pour l\'ajouter, ou ouvrez une langue pour la supprimer.</li></ol><p class="small muted">Si « Synthèse vocale Google » manque, installez-la depuis le Play Store.</p>' });
+    });
+  };
   T.act.voicetest = function () { T.voice.speak('Bonjour, voici ma voix pour Tifa Nature. Bon jardinage !'); };
   T.act.resetdata = function () {
     T.confirm('Tout effacer ?', 'Vos pots et vos réglages seront effacés de ce téléphone. Cette action est définitive.', 'Tout effacer', function () { T.store.reset(); T.applyDisplay(); T.toast('Données effacées.'); location.hash = '#/accueil'; T.render(); }, true);

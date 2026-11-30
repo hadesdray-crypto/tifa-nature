@@ -17,11 +17,11 @@ module.exports = async function ({ L, browser, base }) {
   async function reload(p) { await p.reload({ waitUntil: 'load' }); await p.waitForFunction('window.__TIFA_STARTED === true'); await p.waitForFunction('T.feuille && T.feuille.state().ready'); await mock(p); }
   const st = (p) => p.evaluate(() => T.feuille.state());
   const spoken = (p) => p.evaluate(() => window.__sp.length);
-  const go = async (p, h) => { await p.evaluate((h) => { location.hash = h; }, h); await L.sleep(300); };
+  const go = async (p, h) => { await p.evaluate((h) => { location.hash = h; }, h); await L.sleep(900); };
   const rectOf = (p, sel) => p.evaluate((sel) => { const e = document.querySelector(sel); if (!e) return null; const r = e.getBoundingClientRect(), cs = getComputedStyle(e); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height, vis: cs.visibility !== 'hidden' && cs.display !== 'none' }; }, sel);
   const tabsTop = (p) => p.evaluate(() => document.getElementById('tabs').getBoundingClientRect().top);
   const tapAt = async (p, x, y) => { await p.touchscreen.tap(x, y); await L.sleep(450); };
-  const tapFeuille = async (p) => { const r = await rectOf(p, '#feuille'); await tapAt(p, r.l + r.w / 2, r.t + r.h / 2); };
+  const tapFeuille = async (p) => { let r = await rectOf(p, '#feuille'); for (let i = 0; i < 12; i++) { await L.sleep(200); const q = await rectOf(p, '#feuille'); if (q && r && Math.abs(q.l - r.l) < 1 && Math.abs(q.t - r.t) < 1) break; r = q; } await tapAt(p, r.l + r.w / 2, r.t + r.h / 2); };  /* Feuille peut se pousser juste après un changement d'écran : on attend qu'elle soit posée */
   const inScreen = (r, W, H) => r && r.l >= -1 && r.t >= -1 && r.r <= W + 1 && r.b <= H + 1;
 
   /* ================= AFFICHAGE, HUMEURS, YEUX ================= */
@@ -81,6 +81,7 @@ module.exports = async function ({ L, browser, base }) {
   const navs = [['ask', '#/assistant'], ['gestes', '#/gestes'], ['musique', '#/musique'], ['labo', '#/labo'], ['reglages', '#/feuille'], ['voix', '#/reglages']];
   for (const [k, h] of navs) {
     if (!(await st(p)).menu) await tapFeuille(p);
+    if (!(await st(p)).menu) { console.log('   (diag) menu fermé après toucher :', JSON.stringify(await rectOf(p, '#feuille')), await p.evaluate(() => location.hash + ' ' + JSON.stringify(T.feuille.state()))); await tapFeuille(p); }
     await p.click('.fe-it[data-fe="' + k + '"]'); await L.sleep(450);
     L.check('menu : « ' + want[['aide', 'today', 'ask', 'gestes', 'musique', 'labo', 'voix', 'reglages', 'visite', 'ranger'].indexOf(k)] + ' » ouvre ' + h, (await p.evaluate((h) => window.__hs.some((x) => x.indexOf(h.slice(1)) === 0) || location.hash.indexOf(h) === 0, h)) && !(await st(p)).menu, await p.evaluate(() => JSON.stringify(window.__hs)));
   }
@@ -109,7 +110,8 @@ module.exports = async function ({ L, browser, base }) {
   let beforeSave = await rectOf(p, '#feuille');
   await reload(p); await L.sleep(300);
   r = await rectOf(p, '#feuille');
-  L.check('déplacement : position conservée après rechargement', Math.abs(r.l - beforeSave.l) < 2 && Math.abs(r.t - beforeSave.t) < 2, JSON.stringify([beforeSave, r]));
+  { const innerW = vp.W; const hm = await p.evaluate(() => { const q = T.store.s.feuille.pos; return q ? { x: q.x * innerWidth, y: q.y * innerHeight } : null; });
+    L.check('déplacement : place choisie mémorisée après rechargement (Feuille peut s\'en écarter un peu pour moins cacher l\'écran)', hm && Math.abs(hm.x - (beforeSave.l + beforeSave.w / 2)) < 3 && Math.abs(hm.y - (beforeSave.t + beforeSave.h / 2)) < 3 && r.l >= 0 && r.r <= innerW + 1, JSON.stringify([beforeSave, r, hm])); }
   r = await rectOf(p, '#feuille'); await drag(r.l + r.w / 2, r.t + r.h / 2, vp.W + 40, vp.H + 60);
   r = await rectOf(p, '#feuille'); tt = await tabsTop(p);
   L.check('déplacement : jamais hors écran à droite/en bas, ni derrière la barre du bas', inScreen(r, vp.W, vp.H) && r.b <= tt + 0.5, JSON.stringify(r) + ' tabs ' + tt);
@@ -303,15 +305,13 @@ module.exports = async function ({ L, browser, base }) {
   await p.evaluate(() => { window.__sp = []; T.voice.speak = function (t) { window.__sp.push(t); return Promise.resolve(true); }; T.voice.available = () => true; });
   await L.sleep(2500);
   L.check('visite : rien tant que la présentation de l\'appli est affichée', !(await st(p)).tour && !(await st(p)).bubble);
-  await L.skipOnboarding(p, true); await L.sleep(3200);
+  await p.evaluate(() => Array.from(document.querySelectorAll('.modal button')).filter((b) => /Visite rapide/.test(b.textContent))[0].click()); await L.sleep(1500);
   s2 = await st(p);
-  L.check('visite : se lance après la présentation, première étape lue à voix haute', s2.tour && /je m'appelle Feuille/.test(s2.bubble) && (await spoken(p)) >= 1, JSON.stringify(s2));
+  L.check('visite : se lance avec « Visite rapide avec Feuille », première étape lue à voix haute', s2.tour && /je m'appelle Feuille/.test(s2.bubble) && (await spoken(p)) >= 1, JSON.stringify(s2));
   L.check('visite : boutons « Suivant » et « Passer la visite »', await p.evaluate(() => Array.from(document.querySelectorAll('.fe-bb')).map((b) => b.textContent).join('|') === 'Suivant|Passer la visite'));
-  let seenSteps = 1;
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 2; i++) {
     await p.evaluate(() => document.querySelector('.fe-bb.main').click());
-    if (i === 1) L.check('visite : l\'étape 3 met en valeur la barre du bas', await p.evaluate(() => document.getElementById('tabs').classList.contains('fe-hl')));
-    seenSteps++;
+    if (i === 0) L.check('visite : l\'étape 2 met en valeur la barre du bas', await p.evaluate(() => document.getElementById('tabs').classList.contains('fe-hl')));
   }
   L.check('visite : dernière étape = « Terminer »', await p.evaluate(() => document.querySelector('.fe-bb.main').textContent === 'Terminer'));
   await p.evaluate(() => document.querySelector('.fe-bb.main').click());

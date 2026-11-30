@@ -147,7 +147,7 @@
 
   T.route(/^\/engrais-liste\/(naturel|maison|eviter)$/, 'plus', function (m) {
     var k = m[1], t = TYPES[k], l = LIST().filter(function (e) { return e.type === k; });
-    var h = '<a class="btn" href="#/engrais">Retour</a><div class="hero"><h2>' + esc(t.nom) + '</h2><p>' + esc(t.texte) + '</p></div>';
+    var h = '<div class="hero"><h2>' + esc(t.nom) + '</h2><p>' + esc(t.texte) + '</p></div>';
     h += l.length ? l.map(function (e) { return itemHtml(e, e.accroche); }).join('') : '<div class="notice">Aucune fiche pour le moment.</div>';
     return { title: t.nom, html: h };
   });

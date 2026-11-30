@@ -217,6 +217,8 @@
     if (gl.length) h += '<div class="card"><h3>Gestes pour vous aider</h3><div class="chips">' + gl.map(function (g) { return '<a class="chip in-chip" href="#/geste/' + esc(g.id) + '">' + esc(g.titre) + '</a>'; }).join('') + '</div></div>';
     var near = LIST().filter(function (o) { return o.camp === e.camp && o.id !== e.id; }).slice(0, 3);
     if (near.length) h += '<h3>Fiches proches</h3>' + near.map(itemHtml).join('');
+    var src_ = (e.sources || []).filter(function (s) { return s && /^https?:\/\/[^\s"'<>]+$/i.test(s.url || ''); });
+    if (src_.length) h += '<div class="card"><h3>Sources</h3><ul>' + src_.map(function (s) { return '<li><a href="' + esc(s.url) + '" target="_blank" rel="noopener noreferrer">' + esc(s.titre || 'Source') + '</a></li>'; }).join('') + '</ul><p class="small muted">Les liens s\'ouvrent dans une autre fenêtre et demandent une connexion. Les pages en anglais sont signalées.</p></div>';
     h += '<a class="btn block" href="#/insectes" style="margin-top:.6rem">Voir tous les insectes</a>';
     return h;
   }

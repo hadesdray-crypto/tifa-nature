@@ -100,7 +100,7 @@
       var res = D.compute(), sel = selIds();
       h += '<div class="hero"><h2>Diagnostic</h2><p>D\'après ce que vous avez observé (' + sel.length + ' signe' + (sel.length > 1 ? 's' : '') + ').</p></div>';
       if (D.photo) h += '<img class="photo" alt="Votre photo" src="' + T.esc(D.photo) + '">';
-      if (D.busy) h += '<div class="notice"><b>Analyse de la photo en cours…</b></div>';
+      if (D.busy) h += '<div class="spin-row">' + T.spin() + '</div>';
       if (D.error) h += '<div class="notice warn">' + T.esc(D.error) + '</div>';
       if (D.online) {
         if (!D.online.length) h += '<div class="notice">L\'analyse de la photo n\'a pas trouvé de maladie précise. Fiez-vous au diagnostic ci-dessous.</div>';
@@ -167,6 +167,8 @@
     h += '<div class="card">' + detailHtml(d) + '</div>';
     var pl = (d.plantes || []).filter(function (x) { return x !== 'toutes'; });
     h += '<div class="card"><h3>Plantes souvent touchées</h3><p>' + (d.plantes && d.plantes[0] === 'toutes' ? 'Toutes les plantes.' : T.esc(pl.join(', '))) + '</p>' + (d.saison && d.saison.length ? '<p class="small muted">Période : ' + T.esc(T.monthsText(d.saison)) + '</p>' + T.months12(d.saison) : '') + '</div>';
+    var src_ = (d.sources || []).filter(function (s) { return s && /^https?:\/\/[^\s"'<>]+$/i.test(s.url || ''); });
+    if (src_.length) h += '<div class="card"><h3>Sources</h3><ul>' + src_.map(function (s) { return '<li><a href="' + T.esc(s.url) + '" target="_blank" rel="noopener noreferrer">' + T.esc(s.titre || 'Source') + '</a></li>'; }).join('') + '</ul><p class="small muted">Les liens s\'ouvrent dans une autre fenêtre et demandent une connexion. Les pages en anglais sont signalées.</p></div>';
     h += '<a class="btn primary block" href="#/maladie">Faire un diagnostic</a>';
     return { title: d.nom, html: h };
   });

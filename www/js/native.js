@@ -43,7 +43,8 @@
         inp.click();
       }
       if (C) {
-        C.getPhoto({ quality: 85, resultType: 'dataUrl', source: source === 'camera' ? 'CAMERA' : 'PHOTOS', correctOrientation: true, width: 1600 }).then(
+        /* l'accès à l'appareil photo est demandé ici, la première fois seulement (jamais au lancement) */
+        (source === 'camera' ? N.askPermissionsOnce() : Promise.resolve('galerie')).then(function () {}, function () {}).then(function () { return C.getPhoto({ quality: 85, resultType: 'dataUrl', source: source === 'camera' ? 'CAMERA' : 'PHOTOS', correctOrientation: true, width: 1600 }); }).then(
           function (p) { resolve(p.dataUrl); },
           function (e) { if (/cancel|annul|no image/i.test(String((e && e.message) || e))) reject(new Error('annule')); else viaInput(); }
         );
@@ -59,6 +60,17 @@
     var C = N.P.Camera;
     if (!C) return Promise.resolve('aucun');
     return C.requestPermissions({ permissions: ['camera'] }).then(function (r) { return r && r.camera; }, function () { return 'refuse'; });
+  };
+
+  /* Voix : ouvre l'écran Android où l'on ajoute ou efface des données vocales.
+     Le plugin de voix sait ouvrir l'installation des données vocales (ACTION_INSTALL_TTS_DATA). L'écran « Synthèse vocale »
+     (com.android.settings.TTS_SETTINGS) demande du code Android propre à l'appli : non disponible, donc explication claire en repli. */
+  N.openVoiceSettings = function () {
+    var P = N.P.TTS;
+    if (N.isNative && P && typeof P.openInstall === 'function') {
+      return P.openInstall().then(function () { return true; }, function () { return false; });
+    }
+    return Promise.resolve(false);
   };
 
   /* ---------- Apparence du téléphone ---------- */

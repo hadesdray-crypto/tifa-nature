@@ -229,11 +229,11 @@
   }
 
   T.route(/^\/jardin$/, 'pots', function () {
-    var g = J.get(), h = '<div class="hero"><h2>Mon jardin</h2><p>Dessinez votre cour ou votre jardin, placez vos bacs et vos pots, et voyez où il y a du soleil.</p></div>';
+    var g = J.get(), h = '<div class="hero"><h2>Plan de la cour</h2><p>Dessinez votre cour ou votre jardin, placez vos bacs et vos pots, et voyez où il y a du soleil.</p></div>';
     if (!g) {
       h += '<div class="card"><h3>Pas encore de plan</h3><p>Le plan se règle en mètres. Vous pourrez changer les dimensions et l\'orientation ensuite. Tout reste sur votre téléphone.</p><button class="btn primary block" data-act="jcreate">Créer mon plan (4 x 3 m)</button></div>';
       h += '<a class="btn block" href="#/pots">Retour à Mes pots</a>';
-      return { title: 'Mon jardin', html: h };
+      return { title: 'Plan de la cour', html: h };
     }
     h += '<div class="card"><h3>Mon plan</h3><div class="jd-fs">' + field('Largeur (m)', g.w, 'data-jf="plan.w" aria-label="Largeur du plan en mètres"') + field('Longueur (m)', g.l, 'data-jf="plan.l" aria-label="Longueur du plan en mètres"') + '</div>';
     h += '<label class="lbl">Où est le sud ?</label><div class="chips">' + Object.keys(SOUTH).map(function (k) { return '<button class="chip' + (g.south === k ? ' on' : '') + '" data-act="jsouth" data-val="' + k + '" aria-pressed="' + (g.south === k) + '">' + SOUTH[k] + '</button>'; }).join('') + '</div></div>';
@@ -245,7 +245,7 @@
     if (!g.items.length) h += '<div class="notice">Aucun élément. Touchez un bouton ci-dessus, par exemple « Bac », pour commencer.</div>';
     h += g.items.map(function (it, n) { return itemCard(g, it, n); }).join('');
     h += '<div class="row jd-end"><a class="btn grow" href="#/pots">Retour à Mes pots</a><button class="btn danger grow" data-act="jreset">Effacer tout le plan</button></div>';
-    return { title: 'Mon jardin', html: h, after: bind };
+    return { title: 'Plan de la cour', html: h, after: bind };
   });
 
   /* ---------- Actions ---------- */
