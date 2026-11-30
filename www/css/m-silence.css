@@ -29,3 +29,17 @@
 .sl-tab { display: inline-flex; align-items: center; text-decoration: none; min-height: 2.75rem; }
 .sl-src { padding-left: 1.1rem; }
 .sl-srclink { display: inline-block; min-height: var(--tap); padding: .35rem 0; }
+
+/* Nouveautés, lecteur natif, programme, plantes de l'épisode, place sur le téléphone */
+.big .sl-new { align-self: flex-start; margin-top: .25rem; font-size: .8rem; }
+.sl-nbar { align-items: center; margin: 0 0 .6rem; }
+.sl-nw { margin-right: .3rem; }
+.sl-player.sl-natif { display: block; min-height: 0; padding: .85rem; background: var(--soft); color: var(--text); }
+.sl-natif-in { display: block; }
+.sl-progbar { margin: 0 0 .7rem; }
+.sl-plant { padding: .55rem 0; border-top: 1px solid var(--line); }
+.sl-plant:first-of-type { border-top: 0; }
+.sl-plant b { display: block; margin-bottom: .35rem; font-family: var(--serif); color: var(--primary-d); }
+.sl-pl .btn.block { margin-top: .6rem; }
+#sl-place .chips { margin-bottom: .3rem; }
+#sl-place .btn.block { margin-top: .4rem; }

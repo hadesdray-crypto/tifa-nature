@@ -606,7 +606,8 @@
 
   /* ---------- API publique ---------- */
   T.feuille = {
-    say: function (t, k) { return say(t, k); },
+    say: function (t, k, o) { return say(t, k, o); },
+    hideBubble: function () { hideBub(); },
     isOn: isOn,
     show: function () { setOn(true); },
     hide: function () { setOn(false); },

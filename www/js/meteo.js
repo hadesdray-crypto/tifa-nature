@@ -218,12 +218,13 @@
     return h;
   }
   function render() {
-    var s = T.store.s.meteo, h = '', q = V.query || (s && s.saisie) || '';
+    var s = T.store.s.meteo, h = '', q = V.query || (s && s.saisie) || '', off = !T.net.ok(), hasC = !!(s && Array.isArray(s.daily) && s.daily.length);
     h += '<div class="card mt-search"><h2>Ma commune</h2><p class="muted small">Tapez le nom de votre commune. Seul ce nom est envoyé au service météo Open-Meteo : jamais votre position.</p>' +
       '<label class="lbl" for="meteo-q">Nom de la commune</label><input class="field" id="meteo-q" type="text" maxlength="80" autocomplete="off" autocapitalize="words" enterkeyhint="search" placeholder="Par exemple : Lyon" data-input="meteoq" value="' + T.esc(q) + '">' +
-      '<button class="btn primary block" data-act="meteogo"' + (V.busy ? ' disabled' : '') + '>Voir la météo</button>';
-    if (s && s.lat !== undefined) h += '<button class="btn block" data-act="meteorefresh"' + (V.busy ? ' disabled' : '') + '>Actualiser pour ' + T.esc(s.ville || 'ma commune') + '</button>';
+      (off ? T.net.btn('Voir la météo', 'meteogo', 'primary block', '', hasC ? 'La dernière prévision enregistrée reste visible.' : 'Les conseils de gel ci-dessous marchent sans internet.') : '<button class="btn primary block" data-act="meteogo" data-needs-net="1"' + (V.busy ? ' disabled' : '') + '>Voir la météo</button>');
+    if (s && s.lat !== undefined) h += off ? T.net.btn('Actualiser pour ' + (s.ville || 'ma commune'), 'meteorefresh', 'block', '', '') : '<button class="btn block" data-act="meteorefresh" data-needs-net="1"' + (V.busy ? ' disabled' : '') + '>Actualiser pour ' + T.esc(s.ville || 'ma commune') + '</button>';
     h += '</div>';
+    if (off && !V.msg && !V.busy) h += '<div class="notice warn" role="status">' + (T.net.choisi() ? 'Mode hors connexion choisi.' : 'Pas de connexion internet.') + (hasC ? ' Voici la dernière prévision enregistrée.' : ' Les prévisions ont besoin d\'internet la première fois.') + '</div>';
     if (V.busy) h += '<div class="spin-row">' + T.spin() + '</div>';
     if (V.msg) h += '<div class="notice ' + (V.kind || 'warn') + '" role="alert">' + T.esc(V.msg) + '</div>';
     if (V.cands && V.cands.length) {
@@ -257,7 +258,7 @@
     var s = T.store.s.meteo, hasCache = s && Array.isArray(s.daily) && s.daily.length;
     if (e && e.timeout) V.msg = 'Le service météo met trop de temps à répondre.' + (hasCache ? ' Voici la dernière prévision enregistrée.' : ' Réessayez dans un moment.');
     else if (e && e.invalid) V.msg = 'Le service météo a envoyé une réponse inattendue.' + (hasCache ? ' Voici la dernière prévision enregistrée.' : ' Réessayez plus tard.');
-    else if (T.native.online === false) V.msg = 'Pas de connexion internet.' + (hasCache ? ' Voici la dernière prévision enregistrée.' : ' Les prévisions ont besoin d\'internet la première fois.');
+    else if (T.native.online === false) V.msg = (T.net.choisi() ? 'Mode hors connexion choisi.' : 'Pas de connexion internet.') + (hasCache ? ' Voici la dernière prévision enregistrée.' : ' Les prévisions ont besoin d\'internet la première fois.');
     else V.msg = 'La météo n\'a pas pu être récupérée (connexion ou service indisponible).' + (hasCache ? ' Voici la dernière prévision enregistrée.' : ' Réessayez dans un moment.');
     V.kind = 'warn'; V.from = 'cache'; redraw();
   }
@@ -279,6 +280,7 @@
     var inp = document.getElementById('meteo-q'), name = ((inp && inp.value) || V.query || '').replace(/\s+/g, ' ').trim();
     V.query = name;
     if (V.busy) return;
+    if (!T.net.ok()) { T.toast(T.net.raison(), 3000); return; }
     if (!name) { V.msg = 'Tapez d\'abord le nom de votre commune.'; V.kind = 'warn'; V.cands = null; redraw(); return; }
     if (name.length < 2) { V.msg = 'Le nom est trop court. Tapez au moins 2 lettres.'; V.kind = 'warn'; V.cands = null; redraw(); return; }
     var my = ++token; start(my);

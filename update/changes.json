@@ -1,10 +1,13 @@
 {
  "changes": [
-  "Nouvelle section « Silence, ça pousse ! » : les vidéos de la chaîne officielle, sans pub quand c'est possible. La section n'est pas officielle, elle est faite par un fan.",
-  "Chercher une vidéo par un mot du titre, trier de la plus récente à la plus ancienne, et reprendre la lecture là où vous vous étiez arrêté.",
-  "Mes enregistrements : favoris, listes (créer, renommer, réordonner), notes datées, vidéos regardées.",
-  "Enregistrer une vidéo sur le téléphone pour la regarder sans internet (avec la nouvelle version de l'application).",
-  "Revoir les émissions sur France.tv, version pour les enfants sur Lumni, présentation de l'émission et liens officiels.",
-  "Vos favoris, listes et notes sont gardés dans le fichier « Mon jardin »."
+  "Nouveau : un voyant « En ligne » ou « Hors connexion » en haut de l'écran. Touchez-le pour savoir ce qui marche sans internet, et passer en mode hors connexion si vous le souhaitez (aussi dans Réglages).",
+  "Hors connexion, les boutons qui demandent internet sont grisés avec la raison écrite à côté. Quand la connexion revient, la page se met à jour toute seule.",
+  "Silence, ça pousse ! : Feuille vous prévient des nouvelles vidéos, marquées « Nouveau » dans la liste.",
+  "Silence, ça pousse ! : bouton « Regarder » en plein écran, reprise à l'endroit où vous vous étiez arrêté, choix de la qualité (normale ou haute).",
+  "Silence, ça pousse ! : « Mon programme » enchaîne vos vidéos l'une après l'autre.",
+  "Silence, ça pousse ! : les vidéos déjà vues gardées sur le téléphone s'effacent toutes seules (jamais, 2 semaines ou 1 mois), et « Libérer de la place » le fait à la demande. Vos favoris et Mon programme sont gardés.",
+  "Silence, ça pousse ! : les plantes de l'épisode, avec « Voir la fiche » et « Ajouter à Mon jardin », et la possibilité d'en ajouter à la main.",
+  "Silence, ça pousse ! : trier les vidéos par durée, et boutons « Écouter » sur les descriptions, les notes et la page « L'émission ».",
+  "La recherche « Trouver » montre aussi les vidéos Silence, ça pousse ! et vos notes, même sans connexion."
  ]
 }

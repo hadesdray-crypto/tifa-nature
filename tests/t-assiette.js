@@ -175,7 +175,7 @@ module.exports = async function ({ L, browser, base }) {
   await p.setOfflineMode(true);
   await p.evaluate(() => { Object.defineProperty(navigator, 'onLine', { get: () => false, configurable: true }); T.native.online = false; });
   const off = await p.$('.as-card a.as-link'); await off.tap(); await L.sleep(250);
-  L.check('hors ligne : toucher un lien affiche « Il faut internet pour ouvrir ce site » et l\'appli reste vivante', await p.evaluate(() => /Il faut internet pour ouvrir ce site/.test(document.getElementById('toast').textContent) && !!document.querySelector('.as-card')));
+  L.check('hors ligne : toucher un lien affiche « Demande une connexion internet » et l\'appli reste vivante', await p.evaluate(() => /Demande une connexion internet/.test(document.getElementById('toast').textContent) && !!document.querySelector('.as-card')));
   await p.setOfflineMode(false);
   await p.evaluate(() => { Object.defineProperty(navigator, 'onLine', { get: () => true, configurable: true }); T.native.online = true; document.getElementById('toast').textContent = ''; });
   const on = await p.$('.as-card a.as-link'); await on.tap(); await L.sleep(250);

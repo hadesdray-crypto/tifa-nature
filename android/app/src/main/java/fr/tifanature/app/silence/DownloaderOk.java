@@ -17,7 +17,10 @@ import org.schabi.newpipe.extractor.exceptions.ReCaptchaException;
 /** Accès internet pour l'extracteur (même principe que l'appli NewPipe). */
 public final class DownloaderOk extends Downloader {
     public static final String UA = "Mozilla/5.0 (Windows NT 10.0; rv:128.0) Gecko/20100101 Firefox/128.0";
-    final OkHttpClient client;
+    public final OkHttpClient client;
+    private static DownloaderOk seul;
+    public static synchronized DownloaderOk instance() { if (seul == null) seul = new DownloaderOk(); return seul; }
+    public OkHttpClient client() { return client; }
 
     public DownloaderOk() {
         client = new OkHttpClient.Builder().readTimeout(30, TimeUnit.SECONDS).connectTimeout(20, TimeUnit.SECONDS).build();

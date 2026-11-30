@@ -18,7 +18,7 @@
       '<a class="big t2" href="#/maladie"><b>Ma plante est malade</b><span>Cause et solution</span></a>' +
       '<a class="big t3" href="#/dossier"><b>Mon jardin</b><span>Mes plantes, mes soins, mon carnet</span></a>' +
       '<a class="big t5" href="#/conseils"><b>Conseils</b><span>Guides et calendrier du mois</span></a></div>';
-    h += '<a class="big t8 sl-home" href="#/silence"><b>Silence, ça pousse !</b><span>Les vidéos de l\'émission, sans pub</span></a>';
+    h += '<a class="big t8 sl-home" href="#/silence"><b>Silence, ça pousse !</b><span>Les vidéos de l\'émission, sans pub</span>' + sf(function () { return T.silence.pastille(); }, '') + '</a>';
     if (due) h += '<a class="item" href="#/pots"><b>' + due + ' pot' + (due > 1 ? 's' : '') + ' à vérifier</b><i>Voir l\'arrosage dans Mes pots</i></a>';
     /* Tout le reste, replié : rien ne disparaît */
     h += '<details class="more" id="home-more"><summary>Plus de choses</summary>';
@@ -83,7 +83,7 @@
     }
     h += '<button class="btn block" style="margin-top:.6rem" data-act="voicesettings">Effacer ou ajouter des voix</button>';
     h += '<p class="muted small">Les voix sont stockées par Android. Ce bouton ouvre l\'écran du téléphone où l\'on installe ou supprime des langues vocales. Sinon : réglages du téléphone, « Synthèse vocale », roue dentée du moteur « Google », « Installer les données vocales ».</p>';
-    h += '</div><div class="card"><h2>Mises à jour</h2><p class="muted small">Version ' + T.esc(T.cfg.VERSION_WEB) + '. Rechercher une nouvelle version de l\'application.</p><a class="btn block" href="#/maj">Mises à jour</a></div><div class="card"><h2>Mes données</h2><p class="muted small">Vos pots et réglages restent uniquement sur votre téléphone.</p><button class="btn danger" data-act="resetdata">Effacer mes pots et réglages</button></div>';
+    h += '</div>' + T.net.reglagesHtml(seg) + '<div class="card"><h2>Mises à jour</h2><p class="muted small">Version ' + T.esc(T.cfg.VERSION_WEB) + '. Rechercher une nouvelle version de l\'application.</p><a class="btn block" href="#/maj">Mises à jour</a></div><div class="card"><h2>Mes données</h2><p class="muted small">Vos pots et réglages restent uniquement sur votre téléphone.</p><button class="btn danger" data-act="resetdata">Effacer mes pots et réglages</button></div>';
     return { title: 'Réglages', html: h, after: function () { T.voiceWheel(document.getElementById('vw-box')); } };
   });
   T.act.setscale = function (el) { T.set().scale = parseFloat(el.getAttribute('data-val')) || 1; T.store.save(); T.applyDisplay(); T.render(true); };
@@ -116,7 +116,7 @@
         sec('Mes pots', ['Touchez « Mes pots », puis « Ajouter un pot ».', 'Choisissez la plante : l\'application propose la bonne place (soleil, mi-ombre ou ombre).', 'Touchez « J\'ai arrosé » après chaque arrosage pour suivre le rythme.']) +
         sec('Conseils et calendrier', ['Touchez « Conseils » pour les guides et les conseils par thème.', 'Le calendrier dit quoi semer, planter et récolter chaque mois.']) +
         sec('Lecture à voix haute', ['Touchez « Écouter » pour entendre un conseil.', 'Choisissez la voix et la vitesse dans Plus, puis Réglages.']) +
-        '<div class="card"><h3>Sans internet</h3><p>Les fiches, les conseils, le calendrier, Mes pots et le diagnostic par questions marchent sans connexion. Seules l\'analyse de photo et les mises à jour demandent internet.</p><a class="btn block" href="#/aide-installation">Si l\'installation ou l\'appli est bloquée</a></div>'
+        '<div class="card"><h3>Sans internet</h3><p>Les fiches, les conseils, le calendrier, Mes pots et le diagnostic par questions marchent sans connexion. Seules l\'analyse de photo, la météo, les mises à jour et les vidéos en ligne demandent internet. Le voyant en haut de l\'écran dit si vous êtes en ligne : touchez-le pour en savoir plus ou passer en mode hors connexion.</p><a class="btn block" href="#/aide-installation">Si l\'installation ou l\'appli est bloquée</a></div>'
     };
   });
   T.route(/^\/aide-installation$/, 'plus', function () {

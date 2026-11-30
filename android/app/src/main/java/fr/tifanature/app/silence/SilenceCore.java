@@ -47,6 +47,9 @@ public final class SilenceCore {
     private ListLinkHandler onglet;
     private Page suite;
     private final Map<String, String> adresses = new ConcurrentHashMap<>();
+    private final Map<String, String[]> adressesHD = new ConcurrentHashMap<>();
+    /** En-tête « navigateur » qui a marché pour lire les vidéos (pour le lecteur plein écran). */
+    public String uaLecture() { return UAS[uaBon >= 0 ? uaBon : 0]; }
     private ServerSocket serveur;
     private int port = 0;
     /* en-têtes essayés dans l'ordre pour lire la vidéo ; le premier qui marche est gardé */
@@ -59,7 +62,7 @@ public final class SilenceCore {
 
     public static synchronized void init() {
         if (pret) return;
-        dl = new DownloaderOk();
+        dl = DownloaderOk.instance();
         NewPipe.init(dl, new Localization("fr"), new ContentCountry("FR"));
         pret = true;
     }
@@ -150,7 +153,7 @@ public final class SilenceCore {
     }
 
     /** Informations d'une vidéo et meilleure adresse « tout en un » (image + son), 720p au plus. */
-    public static final class Flux { public String id, url, titre, description, resolution; public long duree; }
+    public static final class Flux { public String id, url, titre, description, resolution, videoHD, audioHD, resolutionHD; public long duree; }
 
     public Flux flux(String id) throws Exception {
         init();
@@ -163,10 +166,30 @@ public final class SilenceCore {
             int score = (h > 720 ? -1 : h) + (mp4 ? 5000 : 0);
             if (score > bestH) { bestH = score; best = v; }
         }
-        if (best == null) throw new IOException("aucun flux lisible");
+        /* haute qualité : image seule (mp4, 720p au plus) + son seul (m4a), assemblés par le lecteur ou à l'enregistrement */
+        VideoStream hv = null; int hh = -1;
+        for (VideoStream v : si.getVideoOnlyStreams()) {
+            if (v.getDeliveryMethod() != DeliveryMethod.PROGRESSIVE_HTTP || !v.isUrl() || v.getFormat() == null) continue;
+            if (!"mp4".equalsIgnoreCase(v.getFormat().getSuffix())) continue;
+            String codec = v.getCodec() == null ? "" : v.getCodec().toLowerCase(Locale.ROOT);
+            if (!codec.isEmpty() && !codec.startsWith("avc")) continue;
+            int h = hauteur(v.getResolution()); if (h > 720) continue;
+            if (h > hh) { hh = h; hv = v; }
+        }
+        org.schabi.newpipe.extractor.stream.AudioStream ha = null; int hb = -1;
+        for (org.schabi.newpipe.extractor.stream.AudioStream a : si.getAudioStreams()) {
+            if (a.getDeliveryMethod() != DeliveryMethod.PROGRESSIVE_HTTP || !a.isUrl() || a.getFormat() == null) continue;
+            if (!"m4a".equalsIgnoreCase(a.getFormat().getSuffix())) continue;
+            String piste = a.getAudioTrackId();
+            if (piste != null && a.getAudioTrackType() != null && a.getAudioTrackType() != org.schabi.newpipe.extractor.stream.AudioTrackType.ORIGINAL) continue;
+            if (a.getAverageBitrate() > hb) { hb = a.getAverageBitrate(); ha = a; }
+        }
+        if (best == null && (hv == null || ha == null)) throw new IOException("aucun flux lisible");
         Flux f = new Flux();
+        if (hv != null && ha != null) { f.videoHD = hv.getContent(); f.audioHD = ha.getContent(); f.resolutionHD = hv.getResolution(); adressesHD.put(id, new String[] { f.videoHD, f.audioHD }); }
+        if (best == null) { f.id = id; f.titre = si.getName(); String t0 = titreOriginal(id); if (t0 != null) f.titre = t0; f.duree = si.getDuration(); f.description = si.getDescription() != null ? si.getDescription().content() : ""; return f; }
         f.id = id; f.url = best.getContent(); f.titre = si.getName(); String to = titreOriginal(id); if (to != null) f.titre = to; f.duree = si.getDuration(); f.resolution = best.getResolution();
-        f.description = si.getDescription() != null ? si.getDescription().getContent() : "";
+        f.description = si.getDescription() != null ? si.getDescription().content() : "";
         adresses.put(id, f.url);
         return f;
     }
@@ -253,6 +276,22 @@ public final class SilenceCore {
     public long telecharger(String id, File dest, Progres pr) throws Exception {
         String url = adresses.get(id);
         if (url == null) url = flux(id).url;
+        if (url == null) throw new IOException("pas de version normale pour cette vidéo");
+        return telechargerUrl(url, dest, pr);
+    }
+
+    /** Haute qualité : enregistre l'image et le son à part (l'assemblage se fait sur le téléphone). */
+    public long[] telechargerHD(String id, File video, File audio, Progres pr) throws Exception {
+        String[] u = adressesHD.get(id);
+        if (u == null) { flux(id); u = adressesHD.get(id); }
+        if (u == null) throw new IOException("pas de haute qualité pour cette vidéo");
+        final long[] tv = { 0 };
+        long a = telechargerUrl(u[0], video, (f, t) -> { tv[0] = t; if (pr != null) pr.p(f, t * 11 / 10); });
+        long b = telechargerUrl(u[1], audio, (f, t) -> { if (pr != null) pr.p(tv[0] + f / 10, tv[0] * 11 / 10); });
+        return new long[] { a, b };
+    }
+
+    public long telechargerUrl(String url, File dest, Progres pr) throws Exception {
         File tmp = new File(dest.getPath() + ".part");
         long total = -1, fait = 0, morceau = 8L * 1024 * 1024;
         try (OutputStream o = new FileOutputStream(tmp)) {

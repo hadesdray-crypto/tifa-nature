@@ -168,10 +168,11 @@
   function val(id) { var e = document.getElementById(id); return e ? String(e.value || '').trim() : ''; }
   function openForm(pot, preset) {
     draft = { id: pot ? pot.id : '', plantId: '', zone: pot ? pot.zone : (preset && preset.zone) || '', photo: pot ? pot.photo : '' };
+    if (!pot && preset && preset.plantId && T.plante(preset.plantId)) { draft.plantId = preset.plantId; if (!draft.zone) { try { draft.zone = P.zoneFor(T.plante(preset.plantId)).id; } catch (e) { /* zone laissée vide */ } } }
     var btns = [{ label: 'Annuler' }, { label: pot ? 'Enregistrer' : 'Ajouter à mon jardin', primary: true, onClick: function () { return saveForm(); } }];
     T.modal({ title: pot ? 'Modifier la fiche' : 'Ajouter une plante', html: formHtml(pot), focus: !pot, buttons: btns, onClose: function () { draft = null; } });
   }
-  T.act.dsadd = function (el) { openForm(null, { zone: el && el.getAttribute ? el.getAttribute('data-zone') || '' : '' }); };
+  T.act.dsadd = function (el) { openForm(null, { zone: el && el.getAttribute ? el.getAttribute('data-zone') || '' : '', plantId: el && el.getAttribute ? el.getAttribute('data-id') || '' : '' }); };
   T.act.dsedit = function (el) { var p = find(el.getAttribute('data-id')); if (p) openForm(p); };
   T.input.dssearch = function (el) {
     var r = document.getElementById('ds-res'); if (!r) return;
