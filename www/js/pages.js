@@ -19,6 +19,7 @@
       '<a class="big t3" href="#/dossier"><b>Mon jardin</b><span>Mes plantes, mes soins, mon carnet</span></a>' +
       '<a class="big t5" href="#/conseils"><b>Conseils</b><span>Guides et calendrier du mois</span></a></div>';
     h += '<a class="big t8 sl-home" href="#/silence"><b>Silence, ça pousse !</b><span>Les vidéos de l\'émission, sans pub</span>' + sf(function () { return T.silence.pastille(); }, '') + '</a>';
+    h += '<a class="item sl-home-kids" href="#/silence/enfants"><b>Pour les enfants</b><i>Silence, ça pousse junior : de courtes vidéos</i></a>';
     if (due) h += '<a class="item" href="#/pots"><b>' + due + ' pot' + (due > 1 ? 's' : '') + ' à vérifier</b><i>Voir l\'arrosage dans Mes pots</i></a>';
     /* Tout le reste, replié : rien ne disparaît */
     h += '<details class="more" id="home-more"><summary>Plus de choses</summary>';

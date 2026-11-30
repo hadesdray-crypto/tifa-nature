@@ -1,11 +1,13 @@
 /* Tifa Nature - section « Silence, ça pousse ! » (section non officielle, faite par un fan).
    Routes : #/silence, #/silence/videos, #/silence/v/ID, #/silence/mes[/listes|notes|tel|vues], #/silence/mes/liste/ID,
-            #/silence/revoir, #/silence/emission, #/silence/liens.
+            #/silence/revoir, #/silence/emission, #/silence/liens, #/silence/enfants, #/silence/emissions (vidéos France.tv).
    Données : T.store.s.silence = { cache, fav[], listes[] (dont « Mon programme », id « programme »), notes[], hist[], dl{}, pos{}, meta{},
             known{} (vidéos déjà connues), nouv[] (nouvelles pas encore vues), fini{}, plantes{} (plantes ajoutées à la main par vidéo),
+            ftv{ enfants|emissions: { t, videos[] } } (listes France.tv gardées ; favoris/historique/position de ces vidéos : clé « ftv:ID » dans fav, hist, pos, fini, meta),
             reglage{ garder: 'jamais'|'2sem'|'mois', qualite: '360'|'720' }, nouvAt } (tout reste sur le téléphone).
    Plugin natif « Silence » (écrit à part) : chaine({page}) -> {videos,suite} ; flux({id}) -> {url,titre,description,duree} ;
      telecharger({id,qualite}) -> {chemin,taille} avec l'événement « progression » {id,pourcent} ; supprimer({id}) ; liste() ;
+     francetv({rubrique:'enfants'|'emissions'}) -> {videos:[{id,page,titre,sousTitre,image,date,duree,domaine}]} ; lire({ftv:true,id,domaine,page,titre,position}) -> {position,fini} ;
      capacites() -> {lecteur,hd} ; lire({id,titre,position,qualite,chemin?}) -> {position,fini} (lecteur plein écran natif).
    Sans le plugin, tout continue de marcher : flux RSS officiel, puis liste gardée en mémoire ; lecteur YouTube officiel.
    Avec ou sans connexion : tout passe par T.net (aucune demande réseau en mode hors connexion choisi). */
@@ -24,6 +26,11 @@
   function $(id) { return document.getElementById(id); }
   function clip(s, n) { s = String(s == null ? '' : s); return s.length > n ? s.slice(0, n) : s; }
   function validId(id) { return typeof id === 'string' && /^[A-Za-z0-9_-]{6,20}$/.test(id); }
+  /* Vidéos France.tv : clé « ftv: » + identifiant long (36 caractères). Elles vivent dans favoris, historique, positions et mémoire des titres. */
+  function validFtvId(id) { return typeof id === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(id); }
+  function validKey(id) { return validId(id) || (typeof id === 'string' && /^ftv:[A-Za-z0-9_-]{8,64}$/.test(id)); }
+  function isFtv(id) { return typeof id === 'string' && id.indexOf('ftv:') === 0; }
+  function okUrl(u) { u = String(u == null ? '' : u); return /^https:\/\//i.test(u) && u.length <= 600 ? u : ''; }
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
 
   /* ---------- Données ---------- */
@@ -31,7 +38,7 @@
   function isObj(x) { return x && typeof x === 'object' && !Array.isArray(x); }
   function sanitize(o) {
     var seen = {};
-    o.fav = o.fav.filter(function (id) { if (!validId(id) || seen[id]) return false; seen[id] = 1; return true; });
+    o.fav = o.fav.filter(function (id) { if (!validKey(id) || seen[id]) return false; seen[id] = 1; return true; });
     o.listes = o.listes.filter(function (l) { return isObj(l) && typeof l.id === 'string' && l.id && typeof l.nom === 'string' && l.nom.trim(); }).map(function (l) {
       var sn = {}; return { id: clip(l.id, 40), nom: clip(l.nom, 40), ids: (Array.isArray(l.ids) ? l.ids : []).filter(function (id) { if (!validId(id) || sn[id]) return false; sn[id] = 1; return true; }) };
     });
@@ -39,18 +46,23 @@
       return { id: clip(n.id, 40), vid: n.vid, t: +n.t || Date.now(), texte: clip(n.texte, 2000) };
     });
     var sh = {};
-    o.hist = o.hist.filter(function (h) { if (!isObj(h) || !validId(h.id) || sh[h.id]) return false; sh[h.id] = 1; return true; }).map(function (h) { return { id: h.id, t: +h.t || 0 }; }).slice(0, 200);
+    o.hist = o.hist.filter(function (h) { if (!isObj(h) || !validKey(h.id) || sh[h.id]) return false; sh[h.id] = 1; return true; }).map(function (h) { return { id: h.id, t: +h.t || 0 }; }).slice(0, 200);
     Object.keys(o.dl).forEach(function (k) { var d = o.dl[k]; if (!validId(k) || !isObj(d) || typeof d.chemin !== 'string' || !d.chemin) delete o.dl[k]; });
-    Object.keys(o.pos).forEach(function (k) { if (!validId(k) || !(+o.pos[k] > 0)) delete o.pos[k]; else o.pos[k] = Math.floor(+o.pos[k]); });
-    Object.keys(o.meta).forEach(function (k) { if (!validId(k) || !isObj(o.meta[k])) delete o.meta[k]; });
+    Object.keys(o.pos).forEach(function (k) { if (!validKey(k) || !(+o.pos[k] > 0)) delete o.pos[k]; else o.pos[k] = Math.floor(+o.pos[k]); });
+    Object.keys(o.meta).forEach(function (k) { if (!validKey(k) || !isObj(o.meta[k])) delete o.meta[k]; });
     var sn2 = {}; o.nouv = o.nouv.filter(function (id) { if (!validId(id) || sn2[id]) return false; sn2[id] = 1; return true; }).slice(0, 50);
     var kk = Object.keys(o.known).filter(validId); if (kk.length > 400) kk = kk.slice(kk.length - 400);
     o.known = {}; kk.forEach(function (k) { o.known[k] = 1; });
-    Object.keys(o.fini).forEach(function (k) { if (!validId(k) || !(+o.fini[k] > 0)) delete o.fini[k]; else o.fini[k] = +o.fini[k]; });
+    Object.keys(o.fini).forEach(function (k) { if (!validKey(k) || !(+o.fini[k] > 0)) delete o.fini[k]; else o.fini[k] = +o.fini[k]; });
     Object.keys(o.plantes).forEach(function (k) {
       var a = o.plantes[k]; if (!validId(k) || !Array.isArray(a)) { delete o.plantes[k]; return; }
       var s3 = {}; o.plantes[k] = a.filter(function (x) { if (typeof x !== 'string' || !x || x.length > 60 || s3[x]) return false; s3[x] = 1; return true; }).slice(0, 30);
       if (!o.plantes[k].length) delete o.plantes[k];
+    });
+    Object.keys(o.ftv).forEach(function (k) {
+      var c = o.ftv[k];
+      if (!RUB[k] || !isObj(c) || !Array.isArray(c.videos)) { delete o.ftv[k]; return; }
+      c.videos = cleanFtv(c.videos).slice(0, 200); c.t = +c.t || 0;
     });
     if (GARDER.indexOf(o.reglage.garder) < 0) o.reglage.garder = 'mois';
     if (o.reglage.qualite !== '720') o.reglage.qualite = '360';
@@ -60,7 +72,7 @@
     var s = T.store.s, o = s.silence;
     if (!isObj(o)) o = s.silence = {};
     ['fav', 'listes', 'notes', 'hist', 'nouv'].forEach(function (k) { if (!Array.isArray(o[k])) o[k] = []; });
-    ['dl', 'pos', 'meta', 'known', 'fini', 'plantes', 'reglage'].forEach(function (k) { if (!isObj(o[k])) o[k] = {}; });
+    ['dl', 'pos', 'meta', 'known', 'fini', 'plantes', 'reglage', 'ftv'].forEach(function (k) { if (!isObj(o[k])) o[k] = {}; });
     if (!isObj(o.cache) || !Array.isArray(o.cache.videos)) o.cache = null;
     if (cleanedFor !== o) { sanitize(o); cleanedFor = o; }
     /* « Mon programme » : liste spéciale, toujours là, jamais supprimable */
@@ -212,6 +224,7 @@
     return null;
   }
   function vidOf(id) {
+    if (isFtv(id)) return ftvOf(id);
     var v = findVideo(id) || { id: id };
     return { id: id, titre: v.titre || 'Vidéo sans titre', date: v.date || '', duree: v.duree == null ? null : v.duree, description: v.description || DESC[id] || '' };
   }
@@ -263,6 +276,8 @@
     h += '<p class="sl-fan">Section non officielle, faite par un fan. L\'émission appartient à France Télévisions.</p>';
     h += '<div class="sl-menu">' +
       '<a class="big t8" href="#/silence/videos"><b>Les vidéos</b><span>Toutes les vidéos de la chaîne officielle</span>' + S.pastille() + '</a>' +
+      '<a class="big t5" href="#/silence/enfants"><b>Pour les enfants</b><span>Silence, ça pousse junior : de courtes vidéos pour les 7-10 ans</span></a>' +
+      '<a class="big t2" href="#/silence/emissions"><b>Les émissions complètes</b><span>Les émissions entières de France 5</span></a>' +
       '<a class="big t6" href="#/silence/mes"><b>Mes enregistrements</b><span>Favoris, listes, notes, vidéos sur le téléphone</span></a>' +
       '<a class="big t3" href="#/silence/revoir"><b>Revoir les émissions</b><span>Sur France.tv ou Lumni</span></a>' +
       '<a class="big t1" href="#/silence/emission"><b>L\'émission</b><span>Qui, quand, comment</span></a>' +
@@ -804,7 +819,7 @@
       if (!o.fav.length) h += empty('Aucun favori pour le moment. Ouvrez une vidéo et touchez « Ajouter à mes favoris ».');
       else {
         h += sortChips(MES.sort);
-        sortList(o.fav.map(vidOf), MES.sort).forEach(function (v) { h += '<div class="sl-wrap">' + rowHtml(v) + '<button class="btn block" data-act="slfavrm" data-id="' + esc(v.id) + '" aria-label="Retirer des favoris : ' + esc(v.titre) + '">Retirer des favoris</button></div>'; });
+        sortList(o.fav.map(vidOf), MES.sort).forEach(function (v) { if (v.ftv) { h += ftvCard(v); return; } h += '<div class="sl-wrap">' + rowHtml(v) + '<button class="btn block" data-act="slfavrm" data-id="' + esc(v.id) + '" aria-label="Retirer des favoris : ' + esc(v.titre) + '">Retirer des favoris</button></div>'; });
       }
     } else if (tab === 'listes') {
       h += '<h2 class="sect">Mes listes</h2><button class="btn primary block" data-act="slnewlist">Créer une liste</button>';
@@ -838,7 +853,7 @@
         h += sortChips(MES.sort);
         var hv = o.hist.map(function (x) { var v = vidOf(x.id); v.vue = x.t; return v; });
         if (MES.sort === 'nom') hv = sortList(hv, 'nom'); else hv.sort(function (a, b) { return b.vue - a.vue; });
-        hv.forEach(function (v) { h += rowHtml(v, v.vue ? 'Vue le ' + fmtDate(v.vue) : ''); });
+        hv.forEach(function (v) { h += v.ftv ? ftvCard(v, v.vue ? 'Vue le ' + fmtDate(v.vue) : '') : rowHtml(v, v.vue ? 'Vue le ' + fmtDate(v.vue) : ''); });
         h += '<button class="btn danger block" data-act="slhistclear">Effacer la liste des vidéos vues</button>';
       }
     }
@@ -919,14 +934,168 @@
   };
 
   /* =================================================================
+     France.tv : « Pour les enfants » et « Les émissions complètes », lus dans l'application (lecteur natif, sans pub)
+     ================================================================= */
+  var PAGE_F = 20, CURF = '';
+  function newF() { return { videos: [], source: '', t: 0, loaded: false, loading: false, failed: false, err: false, at: 0, shown: PAGE_F, q: '', sort: 'recent' }; }
+  var FT = { enfants: newF(), emissions: newF() };
+  var RUB = {
+    enfants: { titre: 'Pour les enfants', hero: 'Silence, ça pousse junior : de courtes vidéos pour les 7-10 ans.', site: URL_LUMNI, siteNom: 'Lumni', sorts: [['recent', 'Plus récentes'], ['ancien', 'Plus anciennes'], ['nom', 'De A à Z']] },
+    emissions: { titre: 'Les émissions complètes', hero: 'Les émissions entières de France 5.', site: URL_FRANCETV, siteNom: 'France.tv', sorts: [['recent', 'Plus récentes'], ['ancien', 'Plus anciennes']] }
+  };
+  function cleanFtv(arr) {
+    var out = [], seen = {};
+    (Array.isArray(arr) ? arr : []).forEach(function (x) {
+      if (!x || !validFtvId(x.id) || seen[x.id]) return; seen[x.id] = 1;
+      var titre = clip(String(x.titre || '').replace(/\s+/g, ' ').trim(), 200), sous = clip(String(x.sousTitre || '').replace(/\s+/g, ' ').trim(), 200);
+      if (!titre && !sous) titre = 'Sans titre';
+      out.push({ id: x.id, page: okUrl(x.page), titre: titre, sousTitre: sous, image: okUrl(x.image), date: normDate(x.date), duree: toSec(x.duree), domaine: clip(String(x.domaine || ''), 60) });
+    });
+    return out;
+  }
+  /* Un élément prêt à afficher : titre = nom de l'épisode (sinon de l'émission), emission = nom de l'émission si l'épisode a un nom */
+  function ftvView(x, rub) {
+    return { ftv: true, key: 'ftv:' + x.id, id: x.id, rub: rub, titre: x.sousTitre || x.titre, emission: x.sousTitre ? x.titre : '', date: x.date || '', duree: x.duree == null ? null : x.duree, image: x.image || '', page: x.page || '', domaine: x.domaine || '' };
+  }
+  function ftvPool() {
+    var o = st(), out = [], seen = {};
+    Object.keys(RUB).forEach(function (rub) {
+      [FT[rub].videos, o.ftv[rub] ? o.ftv[rub].videos : []].forEach(function (a) { a.forEach(function (x) { if (!seen[x.id]) { seen[x.id] = 1; out.push(ftvView(x, rub)); } }); });
+    });
+    Object.keys(o.meta).forEach(function (k) { if (isFtv(k) && !seen[k.slice(4)] && o.meta[k].titre) { seen[k.slice(4)] = 1; out.push(ftvOf(k)); } });
+    return out;
+  }
+  function ftvOf(key) {
+    var id = key.slice(4), o = st(), r = null;
+    Object.keys(RUB).forEach(function (rub) {
+      [FT[rub].videos, o.ftv[rub] ? o.ftv[rub].videos : []].forEach(function (a) { a.forEach(function (x) { if (!r && x.id === id) r = ftvView(x, rub); }); });
+    });
+    if (r) return r;
+    var m = o.meta[key];
+    if (isObj(m)) return { ftv: true, key: key, id: id, rub: m.rub === 'emissions' ? 'emissions' : 'enfants', titre: m.titre || 'Vidéo France.tv', emission: m.emission || '', date: m.date || '', duree: m.duree == null ? null : m.duree, image: okUrl(m.image), page: okUrl(m.page), domaine: m.domaine || '' };
+    return { ftv: true, key: key, id: id, rub: 'enfants', titre: 'Vidéo France.tv', emission: '', date: '', duree: null, image: '', page: '', domaine: '' };
+  }
+  function rememberF(v) { st().meta[v.key] = { titre: clip(v.titre, 200), emission: clip(v.emission, 200), date: v.date || '', duree: v.duree == null ? null : v.duree, image: v.image || '', page: v.page || '', domaine: v.domaine || '', rub: v.rub }; }
+  function ftvCache(rub) { var c = st().ftv[rub]; return c && c.videos.length ? c : null; }
+  function ftvPresent() { return has('francetv') && has('lire'); }
+
+  /* S.ftvListe(rub) -> Promise { videos, source: 'natif'|'cache', t, erreur? } : plugin (délai 30 s), sinon la liste gardée */
+  S.ftvListe = function (rub) {
+    if (!RUB[rub]) return Promise.reject(new Error('rubrique inconnue'));
+    function cached(err) { var c = ftvCache(rub); if (!c) throw new Error('aucune liste gardée'); return { videos: c.videos.slice(), source: 'cache', t: c.t || 0, erreur: !!err }; }
+    if (isOffline() || !has('francetv')) { try { return Promise.resolve(cached(false)); } catch (e) { return Promise.reject(e); } }
+    return call('francetv', { rubrique: rub }, 30000).then(function (r) {
+      if (!r || !Array.isArray(r.videos)) throw new Error('réponse inattendue');
+      var l = cleanFtv(r.videos); if (!l.length) throw new Error('liste vide');
+      st().ftv[rub] = { t: Date.now(), videos: l.slice(0, 200) }; scheduleSave();
+      return { videos: l, source: 'natif', t: Date.now() };
+    }).catch(function () { return cached(true); });
+  };
+
+  function ftvCard(v, sub) {
+    var o = st(), pos = o.pos[v.key] >= 10 ? o.pos[v.key] : 0, vue = o.hist.some(function (h) { return h.id === v.key; }) || !!o.fini[v.key], fav = o.fav.indexOf(v.key) >= 0, pres = ftvPresent(), can = pres && netOk();
+    var th = netOk() && v.image ? '<img src="' + esc(v.image) + '" alt="" loading="lazy" width="320" height="180" referrerpolicy="no-referrer">' : '<span class="sl-thx">' + (v.image ? 'Image : connexion nécessaire' : 'Pas d\'image') + '</span>';
+    var meta = [fmtDur(v.duree), v.rub === 'emissions' ? fmtDate(v.date) : ''].filter(Boolean).join(' · ');
+    var h = '<div class="card sl-fc"><div class="sl-row"><span class="sl-th" data-needs-net="1">' + th + '</span><span class="sl-tx"><b>' + esc(v.titre) + '</b>' +
+      (v.emission ? '<i class="sl-sub">' + esc(v.emission) + '</i>' : '') + (meta ? '<i>' + esc(meta) + '</i>' : '') + (sub ? '<i class="sl-sub">' + esc(sub) + '</i>' : '') +
+      (vue ? '<span class="tag">Déjà vue</span> ' : '') + (fav ? '<span class="tag ok">Favori</span>' : '') + '</span></div><div class="sl-arrows">';
+    if (can) {
+      if (pos) h += '<button class="btn primary" data-act="slfregarder" data-needs-net="1" data-key="' + esc(v.key) + '" aria-label="Reprendre à ' + esc(fmtDur(pos)) + ' : ' + esc(v.titre) + '">Reprendre à ' + esc(fmtDur(pos)) + '</button>' +
+        '<button class="btn" data-act="slfregarder" data-needs-net="1" data-debut="1" data-key="' + esc(v.key) + '" aria-label="Regarder depuis le début : ' + esc(v.titre) + '">Regarder depuis le début</button>';
+      else h += '<button class="btn primary" data-act="slfregarder" data-needs-net="1" data-key="' + esc(v.key) + '" aria-label="Regarder : ' + esc(v.titre) + '">Regarder</button>';
+    } else if (pres) h += '<button class="btn primary" disabled aria-disabled="true" data-needs-net="1">' + (pos ? 'Reprendre à ' + esc(fmtDur(pos)) : 'Regarder') + '</button>';
+    else if (v.page) h += ext(v.page, 'Ouvrir la page d\'origine', 'btn');
+    h += '<button class="btn" data-act="slffav" data-key="' + esc(v.key) + '" aria-pressed="' + fav + '" aria-label="' + (fav ? 'Retirer des favoris : ' : 'Favori : ') + esc(v.titre) + '">' + (fav ? 'Retirer des favoris' : 'Favori') + '</button></div>';
+    if (pres && !can) h += T.net.why('Les vidéos France.tv demandent internet.');
+    if (!pres && v.page) h += '<p class="small muted">Sur leur site, il peut y avoir de la pub.</p>';
+    return h + '</div>';
+  }
+
+  function ftvFiltered(rub) {
+    var F = FT[rub], words = T.norm(F.q).split(' ').filter(Boolean), l = F.videos.map(function (x) { return ftvView(x, rub); });
+    if (words.length) l = l.filter(function (v) { var t = T.norm(v.titre + ' ' + v.emission); return words.every(function (w) { return t.indexOf(w) >= 0; }); });
+    return sortList(l, F.sort);
+  }
+  function drawF(rub) {
+    var box = $('sl-flist'); if (!box || CURF !== rub) return;
+    var F = FT[rub], R = RUB[rub], pres = ftvPresent(), h = '', nt = $('sl-fnote');
+    if (nt) nt.innerHTML = pres ? '' : '<div class="notice warn" role="status"><b>Pour regarder ici, installez la dernière version de l\'application.</b><p class="small" style="margin:.4rem 0 .6rem">Sur le site ' + esc(R.siteNom) + ', il peut y avoir de la pub.</p>' + ext(R.site, 'Ouvrir ' + esc(R.siteNom) + ' (site officiel)', 'btn block') + '</div>';
+    setHtml('sl-fchips', chipsSort('slfsort', F.sort, R.sorts));
+    if (F.videos.length && (F.source === 'cache' || !netOk())) {
+      h += '<div class="notice warn" role="status">Liste enregistrée le ' + esc(fmtDate(F.t) || 'jour inconnu') + (!netOk() ? ' (' + (T.net && T.net.choisi() ? 'mode hors connexion' : 'pas de connexion') + ')' : (F.err ? '. La liste à jour n\'a pas pu être chargée.' : '')) + '.</div>';
+    }
+    if (!F.videos.length) {
+      if (F.loading) h += '<div class="spin-row">' + T.spin() + '</div><p class="small muted" role="status">La liste se charge. Cela peut prendre quelques secondes.</p>';
+      else if (!pres) h += '';
+      else if (!netOk()) h += '<div class="card"><h3>La liste demande internet</h3><p>Aucune liste n\'est encore gardée sur ce téléphone. Vos favoris et vos vidéos déjà vues restent dans « Mes enregistrements ».</p>' + T.net.btn('Réessayer', 'slfretry', 'primary block', '', '') + '</div>';
+      else h += '<div class="card"><h3>La liste ne se charge pas</h3><p>Vérifiez votre connexion, puis touchez « Réessayer ».</p><button class="btn primary block" data-act="slfretry">Réessayer</button></div>';
+    } else {
+      var list = ftvFiltered(rub);
+      if (F.q.trim()) h += '<p class="small muted" role="status">' + list.length + (list.length > 1 ? ' vidéos trouvées' : ' vidéo trouvée') + '.</p>';
+      if (!list.length) h += '<div class="card"><p>Aucune vidéo ne correspond à votre recherche.</p></div>';
+      list.slice(0, F.shown).forEach(function (v) { h += ftvCard(v); });
+      if (F.loading) h += '<div class="spin-row">' + T.spin() + '</div>';
+      if (list.length > F.shown) h += '<button class="btn block" data-act="slfmore">Voir plus</button>';
+    }
+    box.innerHTML = h;
+  }
+  function loadF(rub) {
+    var F = FT[rub];
+    if (F.loading || (F.loaded && Date.now() - F.at < 120000)) { drawF(rub); return; }
+    F.loading = true; drawF(rub);
+    S.ftvListe(rub).then(function (r) {
+      if (!F.loaded) F.shown = PAGE_F;
+      F.videos = r.videos; F.source = r.source; F.t = r.t || 0; F.err = !!r.erreur; F.loaded = true; F.at = Date.now(); F.failed = false;
+    }, function () { F.failed = true; }).then(function () { F.loading = false; drawF(rub); });
+  }
+  T.route(/^\/silence\/(enfants|emissions)$/, 'accueil', function (m) {
+    var rub = m[1], R = RUB[rub], F = FT[rub]; CURF = rub;
+    var h = '<div class="hero"><h2>' + esc(R.titre) + '</h2><p>' + esc(R.hero) + '</p></div><div id="sl-fnote"></div>' +
+      '<div class="card"><label class="lbl" for="sl-fq" style="margin-top:0">Chercher dans les titres</label><input id="sl-fq" class="field" type="search" value="' + esc(F.q) + '" placeholder="Un mot du titre" autocomplete="off" enterkeyhint="search" data-input="slfq">' +
+      '<label class="lbl">Trier</label><div id="sl-fchips"></div></div><div id="sl-flist"></div>';
+    return { title: R.titre, html: h, after: function () { loadF(rub); } };
+  });
+  T.input.slfq = function (el) { if (!CURF) return; FT[CURF].q = el.value; FT[CURF].shown = PAGE_F; drawF(CURF); };
+  T.act.slfsort = function (el) { if (!CURF) return; var m = el.getAttribute('data-v'), F = FT[CURF]; F.sort = (m === 'ancien' || (m === 'nom' && CURF === 'enfants')) ? m : 'recent'; F.shown = PAGE_F; drawF(CURF); };
+  T.act.slfmore = function () { if (!CURF) return; FT[CURF].shown += PAGE_F; drawF(CURF); };
+  T.act.slfretry = function () { if (!CURF) return; FT[CURF].loaded = false; loadF(CURF); };
+  function refreshFtv() {
+    if ($('sl-flist')) drawF(CURF);
+    else if (/^#\/silence\/mes(\/vues)?$/.test(location.hash)) T.render(true);
+  }
+  T.act.slffav = function (el) {
+    var key = el.getAttribute('data-key'), o = st(); if (!validKey(key) || !isFtv(key)) return;
+    var i = o.fav.indexOf(key);
+    if (i >= 0) { o.fav.splice(i, 1); T.toast('Retirée de vos favoris.', 1800, true); } else { o.fav.push(key); rememberF(ftvOf(key)); T.toast('Ajoutée à vos favoris.', 1800, true); }
+    save(); refreshFtv();
+  };
+  /* S.lireFtv(clé, depuisLeDebut) -> Promise { position, fini } ou null. Lecteur natif plein écran, sans pub. */
+  S.lireFtv = function (key, debut) {
+    var P = S.plugin(), o = st();
+    if (!isFtv(key) || !P || typeof P.lire !== 'function' || !has('francetv')) return Promise.resolve(null);
+    if (!netOk()) { T.toast(T.net.raison(), 3000); return Promise.resolve(null); }
+    var v = ftvOf(key), arg = { ftv: true, id: v.id, domaine: v.domaine, page: v.page, titre: v.titre, position: debut ? 0 : (o.pos[key] >= 10 ? o.pos[key] : 0) };
+    rememberF(v);
+    return Promise.resolve().then(function () { return P.lire(arg); }).then(function (r) {
+      r = r || {}; var pos = Math.floor(+r.position || 0), fini = !!r.fini, o2 = st();
+      if (fini) { delete o2.pos[key]; o2.fini[key] = Date.now(); } else if (pos >= 5) o2.pos[key] = pos;
+      o2.hist = o2.hist.filter(function (h) { return h.id !== key; }); o2.hist.unshift({ id: key, t: Date.now() }); if (o2.hist.length > 200) o2.hist.length = 200;
+      scheduleSave(); refreshFtv();
+      return { position: pos, fini: fini };
+    }, function () { T.toast('La lecture n\'a pas pu démarrer. Essayez encore.', 3600); return null; });
+  };
+  T.act.slfregarder = function (el) { S.lireFtv(el.getAttribute('data-key'), el.getAttribute('data-debut') === '1'); };
+
+  /* =================================================================
      Revoir, présentation, liens
      ================================================================= */
   T.route(/^\/silence\/revoir$/, 'accueil', function () {
-    var h = '<div class="hero"><h2>Revoir les émissions</h2><p>Les émissions complètes se regardent sur le site de France Télévisions.</p></div>';
-    h += '<div class="card"><h3>Pour les grands</h3><p>Les émissions de la chaîne France 5, à voir ou à revoir.</p>' + ext(URL_FRANCETV, 'Revoir les émissions sur France.tv', 'btn primary block') + '</div>';
-    h += '<div class="card"><h3>Pour les enfants</h3><p>La version « junior » est faite pour les 7 à 10 ans. Elle se trouve sur Lumni. Une fois sur le site, cherchez « Silence, ça pousse junior ».</p>' + ext(URL_LUMNI, 'Version pour les enfants sur Lumni', 'btn block') + '</div>';
+    var h = '<div class="hero"><h2>Revoir les émissions</h2><p>Les émissions entières et les vidéos pour les enfants se regardent maintenant dans l\'application.</p></div>';
+    h += '<div class="card"><h3>Pour les grands</h3><p>Les émissions de la chaîne France 5, à voir ou à revoir ici.</p><a class="btn primary block" href="#/silence/emissions">Les émissions complètes</a></div>';
+    h += '<div class="card"><h3>Pour les enfants</h3><p>La version « junior » est faite pour les 7 à 10 ans : de courtes vidéos.</p><a class="btn block" href="#/silence/enfants">Pour les enfants</a></div>';
     h += '<div class="card"><h3>À quelle heure ?</h3><p>D\'après les communiqués de France Télévisions, l\'émission passe le samedi sur France 5. Les horaires changent d\'une saison à l\'autre : consultez le programme de France 5.</p></div>';
-    h += '<p class="small muted">Les liens s\'ouvrent dans une autre fenêtre et demandent une connexion.</p>';
+    h += '<div class="card"><h3>Sur le site officiel</h3><p class="small muted">Sur leur site, il peut y avoir de la pub. Les liens s\'ouvrent dans une autre fenêtre et demandent une connexion.</p>' +
+      ext(URL_FRANCETV, 'France.tv, sur le site officiel', 'sl-srclink') + '<br>' + ext(URL_LUMNI, 'Lumni, sur le site officiel', 'sl-srclink') + '</div>';
     return { title: 'Revoir les émissions', html: h };
   });
 
@@ -1008,6 +1177,7 @@
   window.addEventListener('tifa-net', function (e) {
     var d = (e && e.detail) || {};
     if (d.ok) S.verifier(false);
+    if (CURF && $('sl-flist') && /^#\/silence\/(enfants|emissions)$/.test(location.hash)) { if (d.ok) { FT[CURF].loaded = false; loadF(CURF); } else drawF(CURF); }
     if (CUR.id && $('sl-player') && /^#\/silence\/v\//.test(location.hash)) {
       refreshActions(CUR.id);
       var box = $('sl-player');
@@ -1018,12 +1188,13 @@
 
   /* Recherche principale de l'appli (#/trouver) : titres des vidéos en mémoire et notes, sans connexion. */
   S.chercher = function (q) {
-    var words = T.norm(String(q || '').slice(0, 80)).split(' ').filter(Boolean).slice(0, 6), out = { videos: [], notes: [] };
+    var words = T.norm(String(q || '').slice(0, 80)).split(' ').filter(Boolean).slice(0, 6), out = { videos: [], ftv: [], notes: [] };
     if (!words.length) return out;
     var o = st(), pool = [], seenId = {};
     [VL.videos, o.cache ? o.cache.videos : []].forEach(function (arr) { arr.forEach(function (v) { if (v && !seenId[v.id]) { seenId[v.id] = 1; pool.push(v); } }); });
-    Object.keys(o.meta).forEach(function (id) { if (!seenId[id] && o.meta[id].titre) { seenId[id] = 1; pool.push(vidOf(id)); } });
+    Object.keys(o.meta).forEach(function (id) { if (!isFtv(id) && !seenId[id] && o.meta[id].titre) { seenId[id] = 1; pool.push(vidOf(id)); } });
     out.videos = sortList(pool.filter(function (v) { var t = T.norm(v.titre); return v.titre && words.every(function (w) { return t.indexOf(w) >= 0; }); }), 'recent').slice(0, 6);
+    out.ftv = sortList(ftvPool().filter(function (v) { var t = T.norm(v.titre + ' ' + v.emission); return words.every(function (w) { return t.indexOf(w) >= 0; }); }), 'recent').slice(0, 6);
     out.notes = o.notes.filter(function (n) { return n.texte.trim(); }).map(function (n) { return { n: n, v: vidOf(n.vid) }; }).filter(function (x) {
       var t = T.norm(x.n.texte + ' ' + x.v.titre); return words.every(function (w) { return t.indexOf(w) >= 0; });
     }).slice(0, 6);
@@ -1033,6 +1204,9 @@
     var r = S.chercher(q), h = '';
     if (r.videos.length) h += '<h3>Vidéos Silence, ça pousse !</h3>' + r.videos.map(function (v) {
       return '<a class="item" href="#/silence/v/' + esc(v.id) + '"><b>' + esc(v.titre) + '</b><i>' + esc([fmtDate(v.date), fmtDur(v.duree)].filter(Boolean).join(' · ') || 'Silence, ça pousse !') + '</i></a>';
+    }).join('');
+    if (r.ftv.length) h += '<h3>Vidéos France.tv</h3>' + r.ftv.map(function (v) {
+      return '<a class="item" href="#/silence/' + v.rub + '"><b>' + esc(v.titre) + '</b><i>' + esc([v.emission, fmtDur(v.duree)].filter(Boolean).join(' · ') || 'France.tv') + '</i></a>';
     }).join('');
     if (r.notes.length) h += '<h3>Mes notes</h3>' + r.notes.map(function (x) {
       return '<a class="item" href="#/silence/v/' + esc(x.v.id) + '"><b>' + esc(x.v.titre) + '</b><i>' + esc(clip(x.n.texte.replace(/\s+/g, ' '), 90)) + '</i></a>';
@@ -1055,7 +1229,7 @@
   S.importData = function (d) {
     if (!isObj(d)) return 0;
     var o = st(), n = 0;
-    (Array.isArray(d.fav) ? d.fav : []).slice(0, 2000).forEach(function (id) { if (validId(id) && o.fav.indexOf(id) < 0) { o.fav.push(id); n++; } });
+    (Array.isArray(d.fav) ? d.fav : []).slice(0, 2000).forEach(function (id) { if (validKey(id) && o.fav.indexOf(id) < 0) { o.fav.push(id); n++; } });
     (Array.isArray(d.listes) ? d.listes : []).slice(0, 100).forEach(function (l) {
       if (!isObj(l) || typeof l.nom !== 'string' || !l.nom.trim()) return;
       var mine = (typeof l.id === 'string' && getList(l.id)) || listByName(l.nom);
@@ -1068,15 +1242,18 @@
       have[x.id] = 1; o.notes.push({ id: clip(x.id, 40), vid: x.vid, t: +x.t || Date.now(), texte: clip(x.texte, 2000) }); n++;
     });
     var hh = {}; o.hist.forEach(function (x) { hh[x.id] = 1; });
-    (Array.isArray(d.hist) ? d.hist : []).slice(0, 200).forEach(function (x) { if (isObj(x) && validId(x.id) && !hh[x.id] && o.hist.length < 200) { hh[x.id] = 1; o.hist.push({ id: x.id, t: +x.t || 0 }); n++; } });
-    if (isObj(d.pos)) Object.keys(d.pos).slice(0, 2000).forEach(function (id) { if (validId(id) && !o.pos[id] && +d.pos[id] > 0) { o.pos[id] = Math.floor(+d.pos[id]); n++; } });
+    (Array.isArray(d.hist) ? d.hist : []).slice(0, 200).forEach(function (x) { if (isObj(x) && validKey(x.id) && !hh[x.id] && o.hist.length < 200) { hh[x.id] = 1; o.hist.push({ id: x.id, t: +x.t || 0 }); n++; } });
+    if (isObj(d.pos)) Object.keys(d.pos).slice(0, 2000).forEach(function (id) { if (validKey(id) && !o.pos[id] && +d.pos[id] > 0) { o.pos[id] = Math.floor(+d.pos[id]); n++; } });
     if (isObj(d.plantes)) Object.keys(d.plantes).slice(0, 2000).forEach(function (id) {
       if (!validId(id) || !Array.isArray(d.plantes[id])) return;
       var cur = o.plantes[id] = o.plantes[id] || [];
       d.plantes[id].slice(0, 30).forEach(function (pid) { if (typeof pid === 'string' && pid && pid.length <= 60 && cur.indexOf(pid) < 0) { cur.push(pid); n++; } });
       if (!cur.length) delete o.plantes[id];
     });
-    if (isObj(d.meta)) Object.keys(d.meta).slice(0, 3000).forEach(function (id) { var m = d.meta[id]; if (validId(id) && isObj(m) && !o.meta[id]) o.meta[id] = { titre: clip(m.titre || '', 200), date: normDate(m.date), duree: toSec(m.duree) }; });
+    if (isObj(d.meta)) Object.keys(d.meta).slice(0, 3000).forEach(function (id) { var m = d.meta[id]; if (validKey(id) && isObj(m) && !o.meta[id]) {
+      o.meta[id] = { titre: clip(m.titre || '', 200), date: normDate(m.date), duree: toSec(m.duree) };
+      if (isFtv(id)) { var mm = o.meta[id]; mm.emission = clip(m.emission || '', 200); mm.image = okUrl(m.image); mm.page = okUrl(m.page); mm.domaine = clip(m.domaine || '', 60); mm.rub = m.rub === 'emissions' ? 'emissions' : 'enfants'; }
+    } });
     return n;
   };
   S.snapshot = function () { return JSON.stringify(T.store.s.silence == null ? null : T.store.s.silence); };

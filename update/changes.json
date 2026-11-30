@@ -1,13 +1,8 @@
 {
  "changes": [
-  "Nouveau : un voyant « En ligne » ou « Hors connexion » en haut de l'écran. Touchez-le pour savoir ce qui marche sans internet, et passer en mode hors connexion si vous le souhaitez (aussi dans Réglages).",
-  "Hors connexion, les boutons qui demandent internet sont grisés avec la raison écrite à côté. Quand la connexion revient, la page se met à jour toute seule.",
-  "Silence, ça pousse ! : Feuille vous prévient des nouvelles vidéos, marquées « Nouveau » dans la liste.",
-  "Silence, ça pousse ! : bouton « Regarder » en plein écran, reprise à l'endroit où vous vous étiez arrêté, choix de la qualité (normale ou haute).",
-  "Silence, ça pousse ! : « Mon programme » enchaîne vos vidéos l'une après l'autre.",
-  "Silence, ça pousse ! : les vidéos déjà vues gardées sur le téléphone s'effacent toutes seules (jamais, 2 semaines ou 1 mois), et « Libérer de la place » le fait à la demande. Vos favoris et Mon programme sont gardés.",
-  "Silence, ça pousse ! : les plantes de l'épisode, avec « Voir la fiche » et « Ajouter à Mon jardin », et la possibilité d'en ajouter à la main.",
-  "Silence, ça pousse ! : trier les vidéos par durée, et boutons « Écouter » sur les descriptions, les notes et la page « L'émission ».",
-  "La recherche « Trouver » montre aussi les vidéos Silence, ça pousse ! et vos notes, même sans connexion."
+  "Silence, ça pousse ! : nouveau bouton « Pour les enfants » : de courtes vidéos pour les 7 à 10 ans, à regarder dans l'application, sans pub. Aussi accessible depuis l'accueil.",
+  "Silence, ça pousse ! : nouveau bouton « Les émissions complètes » : les émissions entières de France 5, en plein écran, sans pub, avec reprise là où vous vous étiez arrêté.",
+  "Pour ces vidéos : recherche par mots, tri, « Voir plus », marque « Déjà vue », bouton « Favori ». Elles apparaissent dans Mes enregistrements et dans la recherche.",
+  "Sans internet, la dernière liste enregistrée reste visible ; le bouton « Regarder » est grisé avec la raison."
  ]
 }

@@ -116,14 +116,43 @@ public class SilencePlugin extends Plugin {
         });
     }
 
+    /** Émissions complètes (France.tv) ou vidéos pour les enfants (Lumni). */
+    @PluginMethod
+    public void francetv(PluginCall call) {
+        final String rub = "enfants".equals(call.getString("rubrique")) ? "enfants" : "emissions";
+        travail.execute(() -> {
+            try {
+                JSArray a = new JSArray();
+                for (FranceTv.Video v : FranceTv.liste(rub)) {
+                    JSObject o = new JSObject();
+                    o.put("id", v.id); o.put("page", v.page); o.put("titre", v.titre); o.put("sousTitre", v.sousTitre);
+                    o.put("image", v.image); o.put("date", v.date); o.put("duree", v.duree); o.put("domaine", v.domaine);
+                    a.put(o);
+                }
+                JSObject r = new JSObject(); r.put("videos", a); call.resolve(r);
+            } catch (Throwable e) { call.reject("Liste indisponible : " + e.getMessage()); }
+        });
+    }
+
     @PluginMethod
     public void capacites(PluginCall call) {
-        JSObject r = new JSObject(); r.put("lecteur", true); r.put("hd", true); call.resolve(r);
+        JSObject r = new JSObject(); r.put("lecteur", true); r.put("hd", true); r.put("francetv", true); call.resolve(r);
     }
 
     /** Ouvre le lecteur plein écran ; se résout à la fermeture avec { position (secondes), fini }. */
     @PluginMethod
     public void lire(PluginCall call) {
+        if (Boolean.TRUE.equals(call.getBoolean("ftv", false))) {
+            String fid = call.getString("id");
+            if (fid == null || !fid.matches("[0-9a-f-]{36}")) { call.reject("identifiant de vidéo invalide"); return; }
+            Intent it = new Intent(getContext(), LecteurActivity.class);
+            it.putExtra("ftvId", fid);
+            it.putExtra("domaine", call.getString("domaine", "www.france.tv"));
+            it.putExtra("page", call.getString("page"));
+            it.putExtra("position", (long) (call.getDouble("position", 0.0) * 1000));
+            startActivityForResult(call, it, "lectureFinie");
+            return;
+        }
         final String id = call.getString("id");
         if (id == null || !id.matches("[A-Za-z0-9_-]{6,20}")) { call.reject("identifiant de vidéo invalide"); return; }
         double posS = call.getDouble("position", 0.0);
