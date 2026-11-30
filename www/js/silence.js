@@ -55,8 +55,9 @@
   }
   function scheduleSave() { if (saveT) clearTimeout(saveT); saveT = setTimeout(flushSave, 400); }
   var save = flushSave;
-  window.addEventListener('pagehide', flushSave);
-  document.addEventListener('visibilitychange', function () { if (document.hidden) flushSave(); });
+  /* à la fermeture : on n'écrit que s'il reste un enregistrement en attente (on ne réécrit jamais tout pour rien) */
+  window.addEventListener('pagehide', function () { if (saveT) flushSave(); });
+  document.addEventListener('visibilitychange', function () { if (document.hidden && saveT) flushSave(); });
 
   /* ---------- Dates, durées, tailles ---------- */
   function normDate(d) {
