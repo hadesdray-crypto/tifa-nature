@@ -10,7 +10,7 @@ const RSS = '<?xml version="1.0" encoding="UTF-8"?><feed xmlns:yt="http://www.yo
 const FAKE = () => {
   const T0 = ['Tomates : les semer sans se tromper', 'Taille des rosiers au printemps', 'Le potager de la Maubrairie', 'Pas de panique chez Madame Dupont', 'Un jardin de curé fleuri', 'Planter des bulbes avant l\'hiver', 'Courgettes et haricots en pots', 'Une terrasse en jardin', 'Les astuces du compost', 'Mot-très-long-sans-aucun-espace-pour-tester-que-rien-ne-déborde-de-l-écran-même-avec-un-texte-agrandi'];
   const mk = (i) => ({ id: 'vid' + String(i).padStart(8, '0'), titre: T0[i % 10] + (i >= 10 ? ' (suite ' + i + ')' : ''), date: new Date(Date.UTC(2026, 10, 28 - i, 10)).toISOString(), duree: 600 + i * 30, description: 'Description ' + i + ' avec du texte.\nSeconde ligne.' });
-  window.__SIL = { chaine: 'ok', flux: 'ok', tel: 'ok', calls: [], listeners: [], dels: [], step: 120, mk, extra: [], lires: [], lireRes: { position: 42, fini: false }, lireDelay: 0, lireErr: false, telArgs: [] };
+  window.__SIL = { chaine: 'ok', flux: 'ok', tel: 'ok', calls: [], listeners: [], dels: [], step: 120, mk, extra: [], lires: [], lireRes: { position: 42, fini: false }, lireDelay: 0, lireErr: false, telArgs: [], ftv: 'ok' };
   window.__TIFA_FAKE_NATIVE = { Silence: {
     chaine(a) {
       __SIL.calls.push(['chaine', a && a.page]); if (__SIL.chaine !== 'ok') return Promise.reject(new Error('hors ligne'));
@@ -25,6 +25,12 @@ const FAKE = () => {
       });
     },
     lire(a) { __SIL.lires.push(a); if (__SIL.lireErr) return Promise.reject(new Error('lecteur')); return new Promise((res) => setTimeout(() => res(Object.assign({}, __SIL.lireRes)), __SIL.lireDelay)); },
+    francetv(a) {
+      __SIL.calls.push(['francetv', a && a.rubrique]); if (__SIL.ftv !== 'ok') return Promise.reject(new Error('hors ligne'));
+      const en = a.rubrique === 'enfants', n = en ? 62 : 30, T1 = ['Tout dans la graine', 'Le compost, un trésor', 'Les abeilles au jardin', 'Planter un arbre', 'Mot-très-long-sans-aucun-espace-pour-tester-que-rien-ne-déborde-de-l-écran-même-avec-un-texte-agrandi'], v = [];
+      for (let i = 0; i < n; i++) v.push({ id: (en ? 'e' : 'm') + String(i).padStart(7, '0') + '-aaaa-bbbb-cccc-' + String(i).padStart(12, '0'), page: 'https://www.france.tv/page-' + i, titre: en ? 'Silence, ça pousse junior' : 'Silence, ça pousse !', sousTitre: en ? T1[i % 5] + (i >= 5 ? ' ' + i : '') : 'Émission numéro ' + i, image: 'https://i.ytimg.com/vi/ftv' + i + '/img.jpg', date: new Date(Date.UTC(2026, 10, 28, 9) - i * 86400000).toISOString(), duree: en ? 180 + i * 5 : 3000, domaine: 'france.tv' });
+      return Promise.resolve({ videos: v });
+    },
     supprimer(a) { __SIL.dels.push(a.id); return Promise.resolve({}); },
     liste() { return Promise.resolve({ videos: [] }); },
     addListener(n, f) { if (n === 'progression') __SIL.listeners.push(f); return Promise.resolve({ remove() { __SIL.listeners = __SIL.listeners.filter((x) => x !== f); __SIL.removed = (__SIL.removed || 0) + 1; } }); }
@@ -78,7 +84,7 @@ module.exports = async function ({ L, browser, base }) {
   const src = ['js/silence.js', 'css/m-silence.css'].map((f) => fs.readFileSync(path.join(L.WWW, f), 'utf8')).join('\n');
   L.check('silence : aucun emoji dans le code', !/\p{Extended_Pictographic}/u.test(src));
   L.check('silence : aucune adresse e-mail ni numéro de téléphone dans le code', !/[\w.+-]+@[\w-]+\.\w+/.test(src) && !/\b0[1-9](?:[ .]?\d{2}){4}\b/.test(src));
-  L.check('silence : version 1.7.0, code 12, liste de changements en français', await (async () => { const cfg = fs.readFileSync(path.join(L.WWW, 'js', 'config.js'), 'utf8'), ch = JSON.parse(fs.readFileSync(path.join(L.WWW, '..', 'update', 'changes.json'), 'utf8')); return /VERSION_WEB: '1\.7\.0'/.test(cfg) && /VERSION_CODE: 12,/.test(cfg) && ch.changes.length >= 4 && ch.changes.some((c) => /Silence, ça pousse/.test(c)); })());
+  L.check('silence : version 1.8.0, code 13, liste de changements en français', await (async () => { const cfg = fs.readFileSync(path.join(L.WWW, 'js', 'config.js'), 'utf8'), ch = JSON.parse(fs.readFileSync(path.join(L.WWW, '..', 'update', 'changes.json'), 'utf8')); return /VERSION_WEB: '1\.8\.0'/.test(cfg) && /VERSION_CODE: 13,/.test(cfg) && ch.changes.length >= 4 && ch.changes.some((c) => /Silence, ça pousse/.test(c)); })());
 
   /* =============== 2. accueil, menu Plus, plugin =============== */
   let p = await mk(PIX);
@@ -91,7 +97,7 @@ module.exports = async function ({ L, browser, base }) {
   L.check('menu Plus : lien « Silence, ça pousse ! »', await p.evaluate(() => !!document.querySelector('#view a.item[href="#/silence"]')));
   await go(p, '#/silence');
   const home = await p.evaluate(() => ({ links: Array.from(document.querySelectorAll('.sl-menu a.big')).map((a) => a.querySelector('b').textContent + '>' + a.getAttribute('href')), fan: (document.querySelector('.sl-fan') || {}).textContent }));
-  L.check('section : 5 grands boutons dans le bon ordre, vers les bonnes pages', JSON.stringify(home.links) === JSON.stringify(['Les vidéos>#/silence/videos', 'Mes enregistrements>#/silence/mes', 'Revoir les émissions>#/silence/revoir', 'L\'émission>#/silence/emission', 'Liens officiels>#/silence/liens']), home.links.join(' | '));
+  L.check('section : 7 grands boutons dans le bon ordre, vers les bonnes pages', JSON.stringify(home.links) === JSON.stringify(['Les vidéos>#/silence/videos', 'Pour les enfants>#/silence/enfants', 'Les émissions complètes>#/silence/emissions', 'Mes enregistrements>#/silence/mes', 'Revoir les émissions>#/silence/revoir', 'L\'émission>#/silence/emission', 'Liens officiels>#/silence/liens']), home.links.join(' | '));
   L.check('section : bandeau « non officielle, faite par un fan »', /Section non officielle, faite par un fan\. L'émission appartient à France Télévisions\./.test(home.fan || ''));
   await p.close();
   const pn = await mk(PIX, { native: false });
@@ -351,8 +357,8 @@ module.exports = async function ({ L, browser, base }) {
   /* =============== 9. liens externes, pages de texte, aide et bouton « ? » =============== */
   p = await mk(PIX);
   await go(p, '#/silence/revoir'); t = await view(p);
-  const rev = await p.evaluate(() => Array.from(document.querySelectorAll('#view a.btn')).map((a) => a.textContent.trim() + ' > ' + a.href));
-  L.check('revoir : boutons France.tv et Lumni', rev.some((x) => x === 'Revoir les émissions sur France.tv > https://www.france.tv/france-5/silence-ca-pousse/') && rev.some((x) => /^Version pour les enfants sur Lumni > https:\/\/www\.lumni\.fr\//.test(x)), rev.join(' | '));
+  const rev = await p.evaluate(() => Array.from(document.querySelectorAll('#view a')).map((a) => a.textContent.trim() + ' > ' + a.getAttribute('href')));
+  L.check('revoir : liens vers les deux pages de l\'appli, et petits liens « sur le site officiel » vers France.tv et Lumni', rev.indexOf('Les émissions complètes > #/silence/emissions') >= 0 && rev.indexOf('Pour les enfants > #/silence/enfants') >= 0 && rev.indexOf('France.tv, sur le site officiel > https://www.france.tv/france-5/silence-ca-pousse/') >= 0 && rev.indexOf('Lumni, sur le site officiel > https://www.lumni.fr/') >= 0 && /il peut y avoir de la pub/.test(t), rev.join(' | '));
   L.check('revoir : pas d\'horaire inventé, renvoi vers le programme de France 5', /consultez le programme de France 5/.test(t) && !/\b\d{1,2}\s?[h:]\s?\d{2}\b/.test(t), t);
   await go(p, '#/silence/emission'); t = await view(p);
   const em = await p.evaluate(() => Array.from(document.querySelectorAll('.sl-src a')).map((a) => ({ h: a.href, t: a.target, r: a.rel, a: a.getAttribute('data-act') })));
@@ -367,8 +373,8 @@ module.exports = async function ({ L, browser, base }) {
   const prevented = await p.evaluate(() => { const a = document.querySelector('#view a.item'), ev = new MouseEvent('click', { bubbles: true, cancelable: true }); a.dispatchEvent(ev); return ev.defaultPrevented; });
   L.check('liens : hors connexion, le lien ne s\'ouvre pas et un message l\'explique', prevented && /connexion internet/.test(await p.evaluate(() => document.getElementById('toast').textContent)));
   /* aide de Feuille et bouton « ? » */
-  const helps = await p.evaluate(() => { const T2 = T.feuille; return ['/silence', '/silence/videos', '/silence/v/abcdefghijk', '/silence/mes', '/silence/mes/listes', '/silence/mes/liste/x', '/silence/revoir', '/silence/emission', '/silence/liens'].map((x) => { const k = T2.routeKey(x); return [x, k, T2.helpFor(k).length]; }); });
-  L.check('aide Feuille : un texte propre pour chaque page de la section', helps.every((h) => /^silence/.test(h[1]) && h[2] > 80) && new Set(helps.map((h) => h[1])).size === 7, JSON.stringify(helps));
+  const helps = await p.evaluate(() => { const T2 = T.feuille; return ['/silence', '/silence/videos', '/silence/v/abcdefghijk', '/silence/mes', '/silence/mes/listes', '/silence/mes/liste/x', '/silence/revoir', '/silence/emission', '/silence/liens', '/silence/enfants', '/silence/emissions'].map((x) => { const k = T2.routeKey(x); return [x, k, T2.helpFor(k).length]; }); });
+  L.check('aide Feuille : un texte propre pour chaque page de la section', helps.every((h) => /^silence/.test(h[1]) && h[2] > 80) && new Set(helps.map((h) => h[1])).size === 9, JSON.stringify(helps));
   const q = [];
   for (const h of ['#/silence', '#/silence/videos', '#/silence/v/' + V0, '#/silence/mes', '#/silence/mes/notes', '#/silence/revoir', '#/silence/emission', '#/silence/liens']) {
     await go(p, h, 300);
@@ -721,9 +727,9 @@ module.exports = async function ({ L, browser, base }) {
     await pg.evaluate((ids) => {
       const mk = __SIL.mk, o = T.store.s.silence = { fav: [ids[0]], listes: [{ id: 'programme', nom: 'Mon programme', ids: [ids[0], ids[2]] }], notes: [{ id: 'n1', vid: ids[0], t: Date.now(), texte: 'Une note assez longue pour voir comment elle se range sur un petit écran avec du texte agrandi.' }], hist: ids.map((id, i) => ({ id, t: Date.now() - (i + 1) * 40 * 86400000 })), dl: {}, pos: { [ids[0]]: 750 }, meta: {}, reglage: { garder: 'jamais' }, nouv: [ids[1]], fini: { [ids[2]]: 1 }, plantes: { [ids[0]]: ['basilic', 'menthe'] } };
       ids.forEach((id, i) => { const v = mk(i === 0 ? 9 : i); o.meta[id] = { titre: v.titre, date: v.date, duree: v.duree }; });
-      o.dl[ids[1]] = { chemin: 'https://media.test/dl.wav', taille: 3145728, t: 5 }; T.store.save();
+      o.dl[ids[1]] = { chemin: 'https://media.test/dl.wav', taille: 3145728, t: 5 }; const fk = 'ftv:e0000000-aaaa-bbbb-cccc-000000000000'; o.fav.push(fk); o.hist.push({ id: fk, t: Date.now() }); o.pos[fk] = 750; o.meta[fk] = { titre: 'Tout dans la graine', emission: 'Silence, ça pousse junior', date: '', duree: 180, image: 'https://i.ytimg.com/vi/ftv0/img.jpg', page: 'https://www.france.tv/page-0', domaine: 'france.tv', rub: 'enfants' }; T.store.save();
     }, [V0, V1, V2]);
-    for (const h of ['#/silence/v/' + V0, '#/silence/v/' + V1, '#/silence/mes/tel', '#/silence/mes/listes', '#/silence/mes/liste/programme', '#/silence/videos', '#/silence/emission', '#/trouver']) {
+    for (const h of ['#/silence/v/' + V0, '#/silence/v/' + V1, '#/silence/mes/tel', '#/silence/mes/listes', '#/silence/mes/liste/programme', '#/silence/videos', '#/silence/emission', '#/silence/enfants', '#/silence/emissions', '#/silence/revoir', '#/silence/mes', '#/silence/mes/vues', '#/trouver']) {
       await go(pg, h, 600);
       if (h === '#/trouver') { await pg.type('#q', 'tomates'); await L.sleep(250); }
       const ov = await L.overflow(pg); if (ov.length) f2.push(dev + ' x' + sc + ' ' + h + ' : ' + ov.slice(0, 2).join(' ; '));
@@ -745,4 +751,144 @@ module.exports = async function ({ L, browser, base }) {
   }
   L.check('affichages : lecteur natif, programme, plantes, place, recherche (8 pages x 4 profils, texte normal et 200 %) : aucun débordement, zones de 44 px, aucune erreur JavaScript', f2.length === 0, f2.slice(0, 5).join(' || ') + ' (total ' + f2.length + ')');
   L.check('textes : aucun mot anglais visible dans les nouvelles pages', e2.length === 0, e2.slice(0, 4).join(' | '));
+
+  /* =============== 20. France.tv : « Pour les enfants » et « Les émissions complètes » =============== */
+  const FE = (i) => 'e' + String(i).padStart(7, '0') + '-aaaa-bbbb-cccc-' + String(i).padStart(12, '0');
+  const FM = (i) => 'm' + String(i).padStart(7, '0') + '-aaaa-bbbb-cccc-' + String(i).padStart(12, '0');
+  const KEY0 = 'ftv:' + FE(0);
+  const frows = (p) => p.evaluate(() => Array.from(document.querySelectorAll('#sl-flist .sl-fc b')).map((b) => b.textContent));
+  const fbtn = (p, i, t) => p.evaluate((i, t) => { const c = document.querySelectorAll('.sl-fc')[i]; const b = Array.from(c.querySelectorAll('button, a.btn')).filter((x) => x.textContent.trim() === t)[0]; if (!b) throw new Error('bouton introuvable : ' + t); b.click(); }, i, t).then(() => L.sleep(350));
+  const lastLire = (p) => p.evaluate(() => __SIL.lires[__SIL.lires.length - 1]);
+  p = await mk(PIX);
+  await go(p, '#/accueil', 400);
+  L.check('France.tv : accès direct « Pour les enfants » sur la carte de l\'accueil', await p.evaluate(() => { const a = document.querySelector('a.sl-home-kids'); return !!a && a.getAttribute('href') === '#/silence/enfants' && /Pour les enfants/.test(a.textContent); }));
+  await go(p, '#/silence', 300);
+  L.check('France.tv : accueil de la section, « Pour les enfants » et « Les émissions complètes » juste après « Les vidéos », avec leurs sous-titres', await p.evaluate(() => { const l = Array.from(document.querySelectorAll('.sl-menu a.big')); return l[0].textContent.indexOf('Les vidéos') === 0 && /^Pour les enfants/.test(l[1].textContent) && /Silence, ça pousse junior : de courtes vidéos pour les 7-10 ans/.test(l[1].textContent) && /^Les émissions complètes/.test(l[2].textContent) && /Les émissions entières de France 5/.test(l[2].textContent); }));
+  await go(p, '#/silence/enfants', 900); r = await frows(p);
+  L.check('enfants : 20 vidéos au départ, titre d\'épisode en gros, trié du plus récent', r.length === 20 && r[0] === 'Tout dans la graine', r.length + ' ' + r[0]);
+  L.check('enfants : le plugin a reçu la rubrique « enfants »', await p.evaluate(() => JSON.stringify(__SIL.calls.filter((c) => c[0] === 'francetv')) === '[["francetv","enfants"]]'));
+  const f_c0 = await p.evaluate(() => { const c = document.querySelector('.sl-fc'), i = c.querySelector('img'); return { t: c.innerText, src: i && i.src, lazy: i && i.getAttribute('loading'), b: Array.from(c.querySelectorAll('button')).map((x) => x.textContent.trim()), sub: (c.querySelector('.sl-sub') || {}).textContent }; });
+  L.check('enfants : image en chargement paresseux, nom de l\'émission, durée, boutons Regarder et Favori, pas de date', f_c0.lazy === 'lazy' && /ftv0\/img\.jpg$/.test(f_c0.src) && f_c0.sub === 'Silence, ça pousse junior' && /3 min/.test(f_c0.t) && !/2026/.test(f_c0.t) && f_c0.b.join('|') === 'Regarder|Favori', JSON.stringify(f_c0));
+  L.check('enfants : une liste de tri sans « Plus courtes » mais avec « De A à Z »', await p.evaluate(() => Array.from(document.querySelectorAll('#sl-fchips .chip')).map((c) => c.textContent).join('|') === 'Plus récentes|Plus anciennes|De A à Z'));
+  await clickText(p, 'Voir plus'); r = await frows(p); L.check('enfants : « Voir plus » ajoute 20 vidéos', r.length === 40, r.length);
+  await clickText(p, 'Voir plus'); await clickText(p, 'Voir plus'); r = await frows(p);
+  L.check('enfants : les 62 vidéos s\'affichent, puis plus de « Voir plus »', r.length === 62 && await p.evaluate(() => !Array.from(document.querySelectorAll('#view button')).some((b) => b.textContent.trim() === 'Voir plus')), r.length);
+  await p.type('#sl-fq', 'abeilles'); await L.sleep(200); r = await frows(p);
+  L.check('enfants : recherche par mot du titre (12 épisodes sur les abeilles)', r.length === 12 && r.every((x) => /abeilles/.test(x)), r.length);
+  await p.evaluate(() => { const q = document.getElementById('sl-fq'); q.value = ''; q.dispatchEvent(new Event('input', { bubbles: true })); }); await L.sleep(200);
+  await p.type('#sl-fq', 'zzzzz'); await L.sleep(200); L.check('enfants : recherche sans résultat -> message clair', /Aucune vidéo ne correspond/.test(await view(p)));
+  await p.evaluate(() => { const q = document.getElementById('sl-fq'); q.value = ''; q.dispatchEvent(new Event('input', { bubbles: true })); }); await L.sleep(200);
+  await clickText(p, 'Plus anciennes', 250); r = await frows(p); L.check('enfants : tri « Plus anciennes »', /61$/.test(r[0]), r[0]);
+  await clickText(p, 'De A à Z', 250); r = await frows(p); L.check('enfants : tri « De A à Z »', /^Le compost/.test(r[0]) && /^Le compost/.test(r[1]), r[0]);
+  await clickText(p, 'Plus récentes', 250);
+  L.check('enfants : la liste reçue est gardée en mémoire (62 vidéos, date)', await p.evaluate(() => { const c = T.store.s.silence.ftv.enfants; return c.videos.length === 62 && c.t > 0 && c.videos[0].id.length === 36; }));
+  /* lecture */
+  await p.evaluate(() => { __SIL.lires.length = 0; __SIL.lireRes = { position: 750, fini: false }; });
+  await fbtn(p, 0, 'Regarder'); let f_ll = await lastLire(p);
+  L.check('lecture : lire() reçoit ftv:true, l\'identifiant long, le domaine, la page, le titre et la position 0', f_ll && f_ll.ftv === true && f_ll.id === FE(0) && f_ll.domaine === 'france.tv' && f_ll.page === 'https://www.france.tv/page-0' && f_ll.titre === 'Tout dans la graine' && f_ll.position === 0, JSON.stringify(f_ll));
+  s = await S(p);
+  L.check('lecture : position (12 min 30) gardée, vidéo dans « Déjà vues »', s.pos[KEY0] === 750 && s.hist[0].id === KEY0 && !s.fini[KEY0]);
+  let f_c1 = await p.evaluate(() => document.querySelector('.sl-fc').innerText);
+  L.check('reprise : « Reprendre à 12 min 30 », « Regarder depuis le début » et marque « Déjà vue »', /Reprendre à 12 min 30/.test(f_c1) && /Regarder depuis le début/.test(f_c1) && /Déjà vue/.test(f_c1), f_c1);
+  await fbtn(p, 0, 'Reprendre à 12 min 30'); f_ll = await lastLire(p);
+  L.check('reprise : le lecteur reçoit la position 750', f_ll.position === 750 && f_ll.ftv === true);
+  await fbtn(p, 0, 'Regarder depuis le début'); f_ll = await lastLire(p);
+  L.check('reprise : « Regarder depuis le début » lance à 0', f_ll.position === 0);
+  await p.evaluate(() => { __SIL.lireRes = { position: 0, fini: true }; }); await fbtn(p, 0, 'Reprendre à 12 min 30'); s = await S(p);
+  L.check('fin de lecture : la position est effacée, la vidéo est marquée comme finie', !s.pos[KEY0] && s.fini[KEY0] > 0 && /^Regarder/.test(await p.evaluate(() => document.querySelector('.sl-fc .btn').textContent)));
+  await p.evaluate(() => { __SIL.lireErr = true; }); await fbtn(p, 1, 'Regarder');
+  L.check('lecture : lecteur en échec -> message clair', /n'a pas pu démarrer/.test(await p.evaluate(() => document.getElementById('toast').textContent)));
+  await p.evaluate(() => { __SIL.lireErr = false; });
+  /* favoris */
+  await fbtn(p, 0, 'Favori'); s = await S(p);
+  L.check('favori : ajouté (clé ftv:), titre gardé, bouton « Retirer des favoris »', s.fav.indexOf(KEY0) >= 0 && s.meta[KEY0] && s.meta[KEY0].titre === 'Tout dans la graine' && s.meta[KEY0].page === 'https://www.france.tv/page-0' && /Retirer des favoris/.test(await view(p)));
+  await go(p, '#/silence/mes', 500);
+  L.check('Mes enregistrements > Favoris : la vidéo France.tv avec son bouton Regarder', await p.evaluate(() => { const c = document.querySelector('.sl-fc'); return !!c && /Tout dans la graine/.test(c.innerText) && !!Array.from(c.querySelectorAll('button')).filter((b) => /^Regarder|^Reprendre/.test(b.textContent.trim()))[0]; }));
+  await go(p, '#/silence/mes/vues', 500);
+  L.check('Mes enregistrements > Déjà vues : la vidéo France.tv, « Vue le … »', await p.evaluate(() => { const c = document.querySelector('.sl-fc'); return !!c && /Vue le \d+ \S+ 20\d\d/.test(c.innerText) && /Déjà vue/.test(c.innerText); }));
+  L.check('Mes enregistrements : pas de bouton d\'enregistrement sur le téléphone pour ces vidéos', await p.evaluate(() => !/Enregistrer pour regarder/.test(document.querySelector('.sl-fc').innerText)));
+  await go(p, '#/trouver', 400); await p.type('#q', 'graine'); await L.sleep(300);
+  L.check('recherche globale : « Vidéos France.tv » avec le titre trouvé', await p.evaluate(() => { const t = document.getElementById('view').innerText; return /Vidéos France\.tv/.test(t) && /Tout dans la graine/.test(t); }));
+  await reload(p); s = await S(p);
+  L.check('rechargement : favori, historique et liste gardés', s.fav.indexOf(KEY0) >= 0 && s.hist.some((h) => h.id === KEY0) && s.ftv.enfants.videos.length === 62);
+  await go(p, '#/silence/mes', 500); await p.evaluate(() => { document.querySelector('.sl-fc [data-act="slffav"]').click(); }); await L.sleep(300);
+  L.check('Mes enregistrements : « Retirer des favoris » enlève la vidéo France.tv', (await S(p)).fav.indexOf(KEY0) < 0 && !(await p.evaluate(() => document.querySelector('.sl-fc'))));
+  L.check('France.tv : aucune erreur JavaScript (enfants)', clean(p).length === 0, clean(p).join(' | '));
+  await p.close();
+  /* émissions complètes */
+  p = await mk(PIX); await go(p, '#/silence/emissions', 900); r = await frows(p);
+  const f_e0 = await p.evaluate(() => { const c = document.querySelector('.sl-fc'); return { t: c.innerText, chips: Array.from(document.querySelectorAll('#sl-fchips .chip')).map((x) => x.textContent).join('|'), calls: JSON.stringify(__SIL.calls.filter((x) => x[0] === 'francetv')) }; });
+  L.check('émissions : 20 émissions au départ, titre d\'épisode en gros, durée 50 min, date, tri sans A-Z', r.length === 20 && /^Émission numéro 0$/.test(r[0]) && /50 min/.test(f_e0.t) && /\d+ novembre 2026/.test(f_e0.t) && f_e0.chips === 'Plus récentes|Plus anciennes' && f_e0.calls === '[["francetv","emissions"]]', JSON.stringify(f_e0));
+  await clickText(p, 'Voir plus'); r = await frows(p); L.check('émissions : « Voir plus » -> 30 émissions, plus de bouton', r.length === 30 && await p.evaluate(() => !Array.from(document.querySelectorAll('#view button')).some((b) => b.textContent.trim() === 'Voir plus')), r.length);
+  await p.type('#sl-fq', 'numéro 14'); await L.sleep(200); r = await frows(p); L.check('émissions : recherche « numéro 14 »', r.length === 1 && /numéro 14$/.test(r[0]), r.join('|'));
+  await p.evaluate(() => { const q = document.getElementById('sl-fq'); q.value = ''; q.dispatchEvent(new Event('input', { bubbles: true })); __SIL.lires.length = 0; __SIL.lireRes = { position: 2400, fini: false }; }); await L.sleep(200);
+  await clickText(p, 'Plus anciennes', 250); r = await frows(p); L.check('émissions : tri « Plus anciennes »', /numéro 29$/.test(r[0]), r[0]);
+  await clickText(p, 'Plus récentes', 250);
+  await fbtn(p, 0, 'Regarder'); f_ll = await lastLire(p);
+  L.check('émissions : lecture avec ftv:true et l\'identifiant de l\'émission', f_ll.ftv === true && f_ll.id === FM(0) && /^Émission numéro 0$/.test(f_ll.titre), JSON.stringify(f_ll));
+  L.check('émissions : reprise à 40 min', /Reprendre à 40 min/.test(await p.evaluate(() => document.querySelector('.sl-fc').innerText)));
+  s = await S(p); L.check('émissions : position et historique gardés', s.pos['ftv:' + FM(0)] === 2400 && s.hist[0].id === 'ftv:' + FM(0));
+  L.check('France.tv : aucune erreur JavaScript (émissions)', clean(p).length === 0, clean(p).join(' | '));
+  await p.close();
+  /* hors connexion : liste gardée, images remplacées, Regarder grisé */
+  p = await mk(PIX); await go(p, '#/silence/enfants', 900); await reload(p);
+  await p.evaluate(() => { T.net.choisir(true); }); p.net.ext.length = 0; p.net.thumbs = 0; await p.evaluate(() => { __SIL.calls.length = 0; });
+  await go(p, '#/silence/enfants', 700); r = await frows(p);
+  const f_off = await p.evaluate(() => ({ btns: Array.from(document.querySelectorAll('.sl-fc button')).filter((b) => /^Regarder|^Reprendre/.test(b.textContent.trim())).map((b) => b.disabled), why: document.querySelectorAll('.sl-fc .net-why').length, imgs: document.querySelectorAll('#sl-flist img').length, thx: document.querySelectorAll('#sl-flist .sl-thx').length, calls: __SIL.calls.length, fav: !!document.querySelector('.sl-fc [data-act="slffav"]:not([disabled])') }));
+  L.check('hors connexion : liste gardée (20 vidéos), « Liste enregistrée le … (mode hors connexion) »', r.length === 20 && /Liste enregistrée le \d+ \S+ 20\d\d \(mode hors connexion\)/.test(await view(p)), r.length);
+  L.check('hors connexion : « Regarder » grisé avec la raison, Favori reste actif', f_off.btns.length === 20 && f_off.btns.every(Boolean) && f_off.why === 20 && f_off.fav, JSON.stringify(f_off));
+  L.check('hors connexion : aucune image chargée (cadre de texte), aucun appel au plugin, aucune requête réseau', f_off.imgs === 0 && f_off.thx === 20 && f_off.calls === 0 && !p.net.thumbs && p.net.ext.length === 0, JSON.stringify(f_off) + p.net.ext.slice(0, 3));
+  await go(p, '#/silence/emissions', 600);
+  L.check('hors connexion : émissions sans liste gardée -> « La liste demande internet », Réessayer grisé', await p.evaluate(() => /La liste demande internet/.test(document.getElementById('view').innerText) && !!document.querySelector('[data-act="slfretry"][disabled]')));
+  await p.evaluate(() => { T.net.choisir(false); }); await L.sleep(900); r = await frows(p);
+  L.check('retour de la connexion : la liste se recharge toute seule', r.length === 20 && !/Liste enregistrée/.test(await view(p)), r.length);
+  L.check('France.tv : aucune erreur JavaScript (hors connexion)', clean(p).length === 0, clean(p).join(' | '));
+  await p.close();
+  /* plugin en échec : liste gardée, sinon « Réessayer » */
+  p = await mk(PIX); await go(p, '#/silence/enfants', 800); await go(p, '#/silence', 300); await reload(p); await p.evaluate(() => { __SIL.ftv = 'ko'; });
+  await go(p, '#/silence/enfants', 800); r = await frows(p);
+  L.check('plugin en échec : la liste gardée est affichée avec un message', r.length === 20 && /Liste enregistrée le .*n'a pas pu être chargée/.test(await view(p)), await view(p));
+  await go(p, '#/silence/emissions', 800);
+  L.check('plugin en échec sans liste gardée : « La liste ne se charge pas » et « Réessayer »', await p.evaluate(() => /La liste ne se charge pas/.test(document.getElementById('view').innerText) && !!document.querySelector('[data-act="slfretry"]:not([disabled])')));
+  await p.evaluate(() => { __SIL.ftv = 'ok'; }); await click(p, '[data-act="slfretry"]', 900); r = await frows(p);
+  L.check('plugin : « Réessayer » recharge la liste', r.length === 20, r.length);
+  await p.close();
+  /* sans plugin (ancienne version ou navigateur) */
+  p = await mk(PIX, { native: false }); await go(p, '#/silence/enfants', 500);
+  const f_np = await p.evaluate(() => ({ t: document.getElementById('view').innerText, a: Array.from(document.querySelectorAll('#view a[data-act="slopen"]')).map((a) => a.href + '|' + a.target) }));
+  L.check('sans plugin (enfants) : message « installez la dernière version », bouton Lumni, mention de la pub', /Pour regarder ici, installez la dernière version de l'application/.test(f_np.t) && f_np.a.some((x) => /^https:\/\/www\.lumni\.fr\/\|_blank$/.test(x)) && /il peut y avoir de la pub/.test(f_np.t) && !/Regarder/.test(f_np.t.replace(/Pour regarder/g, '')), JSON.stringify(f_np));
+  await go(p, '#/silence/emissions', 500);
+  L.check('sans plugin (émissions) : bouton France.tv', await p.evaluate(() => Array.from(document.querySelectorAll('#view a[data-act="slopen"]')).some((a) => a.href === 'https://www.france.tv/france-5/silence-ca-pousse/')));
+  await p.evaluate((id) => { T.store.s.silence = { ftv: { enfants: { t: Date.now(), videos: [{ id, page: 'https://www.france.tv/page-0', titre: 'Silence, ça pousse junior', sousTitre: 'Tout dans la graine', image: '', date: '2026-11-28T09:00:00Z', duree: 180, domaine: 'france.tv' }] } } }; T.store.save(); }, FE(0));
+  await go(p, '#/silence/enfants', 500);
+  L.check('sans plugin avec liste gardée : « Ouvrir la page d\'origine » à la place de Regarder, cadre de texte sans image', await p.evaluate(() => { const c = document.querySelector('.sl-fc'); return !!c && /Ouvrir la page d'origine/.test(c.innerText) && !Array.from(c.querySelectorAll('button')).some((b) => b.textContent.trim() === 'Regarder') && !c.querySelector('img') && /Pas d'image/.test(c.innerText); }));
+  L.check('sans plugin : aucune erreur JavaScript', clean(p).length === 0, clean(p).join(' | '));
+  await p.close();
+  /* données abîmées : ignorées sans erreur */
+  p = await mk(PIX);
+  await p.evaluate((id) => { T.store.s.silence = { fav: ['ftv:x', 'ftv:' + id, 'ftv:<b>', 5], hist: [{ id: 'ftv:' + id, t: 5 }, { id: 'ftv:', t: 1 }], pos: { ['ftv:' + id]: 'abc', 'ftv:zz': 5 }, ftv: { enfants: { videos: 'x' }, autre: { videos: [] }, emissions: { t: 3, videos: [{ id: 'court' }, { id: 'ok123456-aaaa', titre: 'Un titre', image: 'http://pas-https', page: 'javascript:1' }] } } }; T.store.save(); }, FE(3));
+  await go(p, '#/silence/mes', 500); s = await S(p);
+  L.check('données abîmées : clés invalides retirées, aucune erreur, image et page non sûres vidées', s.fav.length === 1 && s.hist.length === 1 && !s.pos['ftv:zz'] && !s.ftv.autre && !s.ftv.enfants && s.ftv.emissions.videos.length === 1 && s.ftv.emissions.videos[0].image === '' && s.ftv.emissions.videos[0].page === '' && clean(p).length === 0, JSON.stringify(s));
+  await p.close();
+  /* 4 profils, texte normal et 200 %, avec et sans connexion */
+  const f3 = [], e3 = [];
+  for (const [dev, sc] of [[PIX, 1], ['Samsung Galaxy S24 (Android 15)', 2], ['Samsung Z Fold (plié, Android 14)', 2], ['Samsung Z Fold (plié, Android 14)', 1]]) {
+    const pg = await mk(dev, { scale: sc });
+    for (const f_off of [false, true]) {
+      if (f_off) { await pg.evaluate(() => { T.net.choisir(true); }); }
+      else await pg.evaluate((k) => { const o = T.store.s.silence = T.store.s.silence || {}; o.fav = [k]; o.hist = [{ id: k, t: Date.now() }]; o.pos = {}; o.pos[k] = 750; o.meta = {}; o.meta[k] = { titre: 'Tout dans la graine', emission: 'Silence, ça pousse junior', date: '', duree: 180, image: '', page: 'https://www.france.tv/page-0', domaine: 'france.tv', rub: 'enfants' }; T.store.save(); }, KEY0);
+      for (const h of ['#/silence/enfants', '#/silence/emissions', '#/silence/mes', '#/silence/mes/vues', '#/silence/revoir', '#/silence']) {
+        await go(pg, h, 700);
+        const ov = await L.overflow(pg); if (ov.length) f3.push(dev + ' x' + sc + (f_off ? ' hors connexion ' : ' ') + h + ' : ' + ov.slice(0, 2).join(' ; '));
+        const small = await pg.evaluate(() => Array.from(document.querySelectorAll('#view button:not([disabled]), #view a.btn, #view a.item, #view a.chip, #view .chip, #view summary, #view input')).filter((e) => { const b = e.getBoundingClientRect(); return b.width > 0 && b.height > 0 && b.height < 43.5; }).map((e) => (e.textContent || e.tagName).trim().slice(0, 20) + ' ' + Math.round(e.getBoundingClientRect().height)));
+        if (small.length) f3.push(dev + ' x' + sc + ' ' + h + ' zone de touche < 44 px : ' + small.slice(0, 3).join(', '));
+        const tx = await pg.evaluate(() => document.getElementById('view').innerText + ' ' + document.getElementById('title').textContent);
+        if (ENGLISH.test(tx)) e3.push(h + ' : ' + (ENGLISH.exec(tx) || [])[0]);
+      }
+    }
+    if (clean(pg).length) f3.push(dev + ' x' + sc + ' erreurs JS : ' + clean(pg).slice(0, 2).join(' | '));
+    await pg.close();
+  }
+  L.check('affichages : enfants, émissions, favoris, déjà vues, revoir, accueil (6 pages x 4 profils x avec/sans connexion) : aucun débordement, zones de 44 px, aucune erreur', f3.length === 0, f3.slice(0, 5).join(' || ') + ' (total ' + f3.length + ')');
+  L.check('textes : aucun mot anglais visible dans les pages France.tv', e3.length === 0, e3.slice(0, 4).join(' | '));
 };

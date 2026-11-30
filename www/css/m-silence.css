@@ -43,3 +43,11 @@
 .sl-pl .btn.block { margin-top: .6rem; }
 #sl-place .chips { margin-bottom: .3rem; }
 #sl-place .btn.block { margin-top: .4rem; }
+
+/* France.tv : vidéos pour les enfants et émissions complètes */
+.sl-fc { margin-bottom: .7rem; }
+.sl-fc .sl-tx b { font-size: 1.12rem; line-height: 1.25; overflow-wrap: anywhere; }
+.sl-fc .sl-sub { color: var(--muted); font-size: .88rem; }
+.sl-fc .sl-arrows { margin-top: .7rem; }
+.sl-fc .net-why { display: block; margin-top: .4rem; }
+.sl-home-kids { margin: 0 0 .9rem; }
