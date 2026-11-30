@@ -35,7 +35,8 @@ module.exports = async function ({ L, browser, base }) {
       e.plantes.forEach((pid) => { if (!T.plante(pid)) out.bad.push(id + ' lien plante cassé ' + pid); else out.liens++; });
       e.maladies.forEach((mid) => { if (!T.maladie(mid)) out.bad.push(id + ' lien maladie cassé ' + mid); else out.liens++; });
       e.gestes.forEach((gid) => { if (!(T.D.gestes || []).some((g) => g.id === gid)) out.bad.push(id + ' lien geste cassé ' + gid); else out.liens++; });
-      const all = JSON.stringify(e);
+      const all = JSON.stringify(Object.assign({}, e, { sources: undefined }));
+      (e.sources || []).forEach((q) => { if (!q || !q.titre || !/^https:\/\//.test(q.url || '')) out.bad.push(id + ' source mal formée'); });
       if (emo.test(all)) out.emoji.push(id);
       if (/@|https?:|www\./.test(all)) out.bad.push(id + ' adresse ou lien dans le texte');
     });

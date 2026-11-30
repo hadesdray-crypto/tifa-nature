@@ -151,3 +151,7 @@ label.lbl { display: block; font-weight: 700; margin: .7rem 0 .3rem; }
 .more[open] > summary { margin-bottom: .8rem; }
 .more h2.sect { margin-top: .6rem; }
 .step-n { display: inline-flex; align-items: center; justify-content: center; width: 1.7rem; height: 1.7rem; margin-right: .45rem; border-radius: 50%; background: var(--primary); color: var(--primary-t); font: 700 .9rem/1 var(--sans); vertical-align: .05rem; }
+/* Petits écrans et texte agrandi : le message et la bulle de Feuille rétrécissent (et défilent) avant de pousser la barre du bas hors de l'écran */
+#toast { flex-shrink: 1; min-height: 0; }
+#app > .fe-bub { flex-shrink: 1; min-height: 3rem; }
+#tabs { flex-shrink: 0; }
