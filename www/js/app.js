@@ -64,14 +64,16 @@
   T.act.back = function () { if (history.length > 1) history.back(); else { location.hash = '#/accueil'; } };
 
   /* ---------- Bouton retour Android ---------- */
-  var lastBack = 0;
   function onBack() {
     var top = T.modalStack[T.modalStack.length - 1];
     if (top) { if (top.o.dismissable === false) return; top.close(); return; }
     if (!T.cur.root) { T.act.back(); return; }
     if (T.cur.tab !== 'accueil') { history.replaceState(null, '', '#/accueil'); T.render(); return; }
-    if (Date.now() - lastBack < 2200) { T.native.exitApp(); return; }
-    lastBack = Date.now(); T.toast('Appuyez encore une fois pour quitter');
+    T.modal({
+      title: 'Quitter l\'application ?',
+      html: '<p>Voulez-vous fermer Tifa Nature ?</p>',
+      buttons: [{ label: 'Rester' }, { label: 'Quitter', primary: true, onClick: function () { T.native.exitApp(); } }]
+    });
   }
   T.onBack = onBack;
 

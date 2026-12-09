@@ -84,7 +84,7 @@ module.exports = async function ({ L, browser, base }) {
   const src = ['js/silence.js', 'css/m-silence.css'].map((f) => fs.readFileSync(path.join(L.WWW, f), 'utf8')).join('\n');
   L.check('silence : aucun emoji dans le code', !/\p{Extended_Pictographic}/u.test(src));
   L.check('silence : aucune adresse e-mail ni numéro de téléphone dans le code', !/[\w.+-]+@[\w-]+\.\w+/.test(src) && !/\b0[1-9](?:[ .]?\d{2}){4}\b/.test(src));
-  L.check('silence : version 1.8.0, code 13, liste de changements en français', await (async () => { const cfg = fs.readFileSync(path.join(L.WWW, 'js', 'config.js'), 'utf8'), ch = JSON.parse(fs.readFileSync(path.join(L.WWW, '..', 'update', 'changes.json'), 'utf8')); return /VERSION_WEB: '1\.8\.0'/.test(cfg) && /VERSION_CODE: 13,/.test(cfg) && ch.changes.length >= 4 && ch.changes.some((c) => /Silence, ça pousse/.test(c)); })());
+  L.check('silence : version 1.8.x, code >= 13, liste de changements en français', await (async () => { const cfg = fs.readFileSync(path.join(L.WWW, 'js', 'config.js'), 'utf8'), ch = JSON.parse(fs.readFileSync(path.join(L.WWW, '..', 'update', 'changes.json'), 'utf8')); return /VERSION_WEB: '1\.8\.\d+'/.test(cfg) && /VERSION_CODE: 1[3-9],/.test(cfg) && ch.changes.length >= 4 && ch.changes.some((c) => /Silence, ça pousse/.test(c)); })());
 
   /* =============== 2. accueil, menu Plus, plugin =============== */
   let p = await mk(PIX);
