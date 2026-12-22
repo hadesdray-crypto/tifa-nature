@@ -36,7 +36,7 @@ jobs:
       - run: npm ci
       - run: node scripts/copy-vendor.js
       - name: Adresse des mises à jour sur place
-        run: sed -i "s#__UPDATE_MANIFEST_URL__#https://raw.githubusercontent.com/${{ github.repository }}/ota/manifest.json#" www/js/config.js
+        run: sed -i "s#__UPDATE_MANIFEST_URL__#https://raw.githubusercontent.com/hadesdray-crypto/tifa-nature-maj/main/manifest.json#" www/js/config.js
       - name: Numéro de version
         id: v
         run: |
