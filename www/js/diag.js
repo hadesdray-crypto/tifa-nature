@@ -2,7 +2,7 @@
    La photo est analysée en ligne si le service est disponible ; le questionnaire marche toujours, même sans connexion. */
 (function () {
   'use strict';
-  var T = window.T, D = T.diag = { photo: null, blob: null, organ: 'leaf', plantId: '', sel: {}, parts: {}, show: false, results: null, online: null, busy: false, error: '' };
+  var T = window.T, D = T.diag = { photo: null, blob: null, organ: 'leaf', plantId: '', sel: {}, parts: {}, show: false, results: null, online: null, busy: false, error: '', vu: null, marque: null, autos: [] };
 
   var PARTS = [['f', 'Feuilles'], ['t', 'Tiges'], ['fl', 'Fleurs'], ['fr', 'Fruits'], ['r', 'Racines et terre'], ['g', 'Toute la plante']];
   var SYMP = {
@@ -24,6 +24,60 @@
   };
   var KW = { aphis: 'pucerons', myzus: 'pucerons', phytophthora: 'mildiou', plasmopara: 'mildiou', peronospora: 'mildiou', bremia: 'mildiou', erysiph: 'oidium', podosphaera: 'oidium', golovinomyces: 'oidium', oidium: 'oidium', puccinia: 'rouille', botrytis: 'botrytis', diplocarpon: 'tache-noire-rosier', marssonina: 'tache-noire-rosier', coccus: 'cochenilles', pseudococc: 'cochenilles', tetranychus: 'acariens-araignees-rouges', trialeurodes: 'aleurodes-mouches-blanches', bemisia: 'aleurodes-mouches-blanches', thrips: 'thrips', frankliniella: 'thrips', leptinotarsa: 'doryphore', arion: 'limaces-escargots', helix: 'limaces-escargots', deroceras: 'limaces-escargots', monilinia: 'moniliose', taphrina: 'cloque-pecher', cydalima: 'pyrale-buis', plasmodiophora: 'hernie-chou', pythium: 'fonte-semis', rhizoctonia: 'fonte-semis', capnodium: 'fumagine', altica: 'altise', phyllotreta: 'altise', otiorhynchus: 'vers-blancs-otiorhynque', delia: 'mouche-carotte' };
 
+  /* Causes les plus courantes quand un seul signe est visible */
+  var COURANT = {
+    f_jaunissent: { 'exces-arrosage': 0.25, 'carence-azote': 0.08, 'pourriture-racines': 0.1, 'sol-tasse-asphyxie': 0.04 },
+    f_taches_brunes: { 'coup-de-soleil': 0.12 }, f_poudre_blanche: { oidium: 0.3 }, f_trous: { 'limaces-escargots': 0.1, chenilles: 0.1 }
+  };
+  var OU = { bout: 'au bout', milieu: 'sur une partie', partout: 'sur une grande partie', taches: 'par petites zones', touche: 'à l\'endroit que vous avez touché' };
+  var DIRE = { f_jaunissent: 'La feuille jaunit', f_taches_brunes: 'Des taches brunes', f_taches_noires: 'Des taches noires', f_poudre_blanche: 'Un dépôt clair, comme de la poudre' };
+  /* Signes faciles à vérifier qui départagent les causes */
+  var VERIF = {
+    f_jaunissent: ['r_moucherons_terreau', 'r_terreau_moisi_blanc', 'r_mauvaise_odeur', 'r_sol_dur_craquele', 'f_nervures_vertes_jaune', 'g_croissance_stoppee', 'f_toiles_fines', 'f_collantes_miellat', 'f_pustules_orange_dessous'],
+    f_taches_brunes: ['g_apres_soleil_fort', 'f_bords_secs', 'f_taches_jaunes_dessus_duvet_dessous', 'f_pustules_orange_dessous', 'f_fanent_molles'],
+    f_taches_noires: ['f_jaunissent', 'f_tombent', 'f_noircies_suie', 'f_collantes_miellat'],
+    f_poudre_blanche: ['f_enroulees_deformees', 'f_pales_decolorees', 't_boucliers_collants']
+  };
+  D.lire = function () {
+    D.autos.forEach(function (s) { delete D.sel[s]; }); D.autos = []; D.vu = 'encours'; D.marque = null; D.show = false; D.online = null;
+    var u = D.photo; if (!u || !T.lirePhoto) return;
+    T.lirePhoto(u).then(function (r) { if (D.photo === u) retenir(r); }, function () { if (D.photo === u) { D.vu = { feuille: false, signes: [] }; T.render(true); } });
+    D.runOnline();
+  };
+  function retenir(r) {
+    D.vu = r;
+    r.signes.forEach(function (g) { if (!D.sel[g.s]) { D.sel[g.s] = true; D.autos.push(g.s); } D.parts.f = true; });
+    var g = r.signes[0], u = D.photo; if (!g) { T.render(true); return; }
+    var i = new Image(); i.onload = function () {
+      var c = document.createElement('canvas'), k = c.getContext('2d'), R; c.width = i.naturalWidth; c.height = i.naturalHeight; k.drawImage(i, 0, 0);
+      R = Math.max(c.width, c.height) * 0.11; k.lineWidth = R * 0.16; k.strokeStyle = '#fff'; k.beginPath(); k.arc(g.x * c.width, g.y * c.height, R, 0, 7); k.stroke(); k.lineWidth = R * 0.08; k.strokeStyle = '#c0392b'; k.stroke();
+      if (D.photo === u) { D.marque = c.toDataURL('image/jpeg', 0.85); if (/^#\/maladie(\?|$)/.test(location.hash)) T.render(true); }
+    }; i.src = u;
+  }
+  T.act.dtouche = function (el, ev) {
+    var b = el.getBoundingClientRect(), W = el.naturalWidth, H = el.naturalHeight, k = Math.min(b.width / W, b.height / H), x = ((ev.clientX - b.left) - (b.width - W * k) / 2) / (W * k), y = ((ev.clientY - b.top) - (b.height - H * k) / 2) / (H * k);
+    if (!ev.clientX && !ev.clientY) return;
+    T.lireEndroit(D.photo, x, y).then(function (g) {
+      if (!g) { T.toast('Rien d\'anormal à cet endroit. Touchez le milieu de la partie abîmée.', 3600); return; }
+      D.autos.forEach(function (s) { delete D.sel[s]; }); D.autos = []; retenir({ feuille: true, signes: [g] });
+    });
+  };
+  function vuHtml() {
+    if (D.vu === 'encours') return '<div class="card"><h3>Lecture de la photo…</h3><div class="spin-row">' + T.spin() + '</div></div>';
+    if (!D.vu) return '';
+    var S = D.vu.signes, h = '<div class="card"><h2>D\'après votre photo</h2>';
+    if (!S.length) return h + '<p>' + (D.vu.feuille ? 'La feuille paraît bien verte : je ne vois pas de zone abîmée tout seul.' : 'Je ne distingue pas bien la feuille.') + ' <b>Touchez la partie abîmée sur la photo</b>, ou choisissez les signes plus bas.</p></div>';
+    h += '<ul>' + S.map(function (g) { return '<li><b>' + DIRE[g.s] + '</b> ' + OU[g.ou] + '.</li>'; }).join('') + '</ul>';
+    var res = D.compute(), d = res[0] && res[0].d;
+    if (d) {
+      h += '<p class="small muted" style="margin-bottom:0">Cause la plus probable</p><h3 style="margin-top:.1rem">' + T.esc(d.nom) + '</h3><p>' + T.esc(d.resume) + '</p><ol class="steps">' + T.list(d.solutions.slice(0, 3)) + '</ol><a class="btn primary block" href="#/maladie/' + T.esc(d.id) + '">Tout savoir : ' + T.esc(d.nom) + '</a>';
+      if (S[0].s === 'f_jaunissent' && /^(exces-arrosage|carence-azote|pourriture-racines)$/.test(d.id)) h += '<div class="notice" style="margin-top:.7rem"><b>Une seule vieille feuille du bas ?</b> C\'est souvent normal : la plante l\'abandonne pour en faire de nouvelles. Coupez-la quand elle est toute jaune. Si plusieurs feuilles jaunissent, suivez les conseils ci-dessus.</div>';
+      if (res.length > 1) h += '<p class="lbl">Autres causes possibles</p>' + res.slice(1, 3).map(function (r) { return '<a class="item" href="#/maladie/' + T.esc(r.d.id) + '"><b>' + T.esc(r.d.nom) + '</b><i>' + T.esc(r.d.resume) + '</i></a>'; }).join('');
+    }
+    var q = (VERIF[S[0].s] || []);
+    if (q.length) h += '<p class="lbl">Pour être sûr, touchez ce qui est vrai aussi :</p><div class="chips">' + q.map(function (k) { return '<button class="chip' + (D.sel[k] ? ' on' : '') + '" data-act="dsym" data-s="' + k + '" aria-pressed="' + !!D.sel[k] + '">' + T.esc(SYMP[k]) + '</button>'; }).join('') + '</div>';
+    return h + '<p class="small muted">La photo est lue sur votre téléphone. Une photo ne montre pas tout : les racines et la terre se vérifient à la main. Mauvais endroit entouré ? Touchez la partie abîmée sur la photo.</p></div>';
+  }
   function partOf(id) { for (var i = 0; i < PARTS.length; i++) if (id.indexOf(PARTS[i][0] + '_') === 0) return PARTS[i][0]; return 'g'; }
   function selIds() { return Object.keys(D.sel).filter(function (k) { return D.sel[k]; }); }
 
@@ -37,6 +91,11 @@
       var score = (hit / sel.length) * 0.6 + (hit / Math.max(1, sy.length)) * 0.4;
       if (plant && (plant.problemes || []).indexOf(d.id) >= 0) score += 0.15;
       if ((d.saison || []).indexOf(m) >= 0) score += 0.04;
+      /* Peu de signes : les causes courantes passent devant celles d'un légume ou d'un arbre précis. */
+      if (sel.length <= 2) {
+        sel.forEach(function (s) { score += (COURANT[s] && COURANT[s][d.id]) || 0; });
+        if ((d.plantes || [])[0] !== 'toutes' && !(plant && (plant.problemes || []).indexOf(d.id) >= 0)) score -= 0.12;
+      }
       out.push({ d: d, score: score, hit: hit });
     });
     out.sort(function (a, b) { return b.score - a.score; });
@@ -85,13 +144,23 @@
   T.act.dpart = function (el) { var k = el.getAttribute('data-p'); D.parts[k] = !D.parts[k]; T.render(true); };
   T.act.dsym = function (el) { var k = el.getAttribute('data-s'); D.sel[k] = !D.sel[k]; T.render(true); };
   T.act.dorgan = function (el) { D.organ = el.getAttribute('data-val'); T.render(true); };
-  T.act.diagreset = function () { D.photo = null; D.blob = null; D.plantId = ''; D.sel = {}; D.parts = {}; D.show = false; D.online = null; D.error = ''; T.render(); };
+  T.act.diagreset = function () { D.vu = null; D.marque = null; D.autos = []; D.photo = null; D.blob = null; D.plantId = ''; D.sel = {}; D.parts = {}; D.show = false; D.online = null; D.error = ''; T.render(); };
   T.act.diagedit = function () { D.show = false; T.render(); };
   T.act.diaggo = function () {
     if (!selIds().length) { T.toast('Choisissez au moins un signe visible sur la plante.'); return; }
     D.show = true; D.online = null; D.error = ''; D.runOnline(); T.render();
   };
 
+  function onlineHtml() {
+    var h = ''; if (!D.online) return h;
+    if (!D.online.length) return '<div class="notice">L\'analyse en ligne n\'a pas trouvé de maladie précise. Fiez-vous au diagnostic de l\'application.</div>';
+    h += '<div class="card"><h3>Analyse en ligne de la photo</h3>';
+    D.online.slice(0, 3).forEach(function (r) {
+      var d = mapOnline(r), pct = Math.round((r.score || 0) * 100);
+      h += '<div class="item" style="box-shadow:none"><b>' + T.esc(r.description || r.name) + '</b><i>Certitude : ' + pct + ' %</i>' + (d ? '<a class="btn block" style="margin-top:.4rem" href="#/maladie/' + T.esc(d.id) + '">Voir que faire : ' + T.esc(d.nom) + '</a>' : '') + '</div>';
+    });
+    return h + '</div>';
+  }
   T.route(/^\/maladie$/, 'trouver', function () {
     var q = T.query || {};
     if (q.plante && !D.plantId && T.plante(q.plante)) D.plantId = q.plante;
@@ -99,20 +168,10 @@
     if (D.show) {
       var res = D.compute(), sel = selIds();
       h += '<div class="hero"><h2>Diagnostic</h2><p>D\'après ce que vous avez observé (' + sel.length + ' signe' + (sel.length > 1 ? 's' : '') + ').</p></div>';
-      if (D.photo) h += '<img class="photo" alt="Votre photo" src="' + T.esc(D.photo) + '">';
+      if (D.photo) h += '<img class="photo" style="max-height:26rem;object-fit:contain" alt="Votre photo" src="' + T.esc(D.marque || D.photo) + '">';
       if (D.busy) h += '<div class="spin-row">' + T.spin() + '</div>';
       if (D.error) h += '<div class="notice warn">' + T.esc(D.error) + '</div>';
-      if (D.online) {
-        if (!D.online.length) h += '<div class="notice">L\'analyse de la photo n\'a pas trouvé de maladie précise. Fiez-vous au diagnostic ci-dessous.</div>';
-        else {
-          h += '<div class="card"><h3>Analyse de la photo</h3>';
-          D.online.slice(0, 3).forEach(function (r) {
-            var d = mapOnline(r), pct = Math.round((r.score || 0) * 100);
-            h += '<div class="item" style="box-shadow:none"><b>' + T.esc(r.description || r.name) + '</b><i>Certitude : ' + pct + ' %</i>' + (d ? '<a class="btn block" style="margin-top:.4rem" href="#/maladie/' + T.esc(d.id) + '">Voir que faire : ' + T.esc(d.nom) + '</a>' : '') + '</div>';
-          });
-          h += '</div>';
-        }
-      }
+      if (D.online) h += onlineHtml();
       if (!res.length) h += '<div class="notice warn">Je n\'ai pas trouvé de cause précise avec ces signes. Ajoutez un autre signe visible, ou regardez la <a href="#/maladies">liste des maladies</a>.</div>';
       res.forEach(function (r, i) {
         var c = conf(r.score, i), d = r.d;
@@ -122,12 +181,12 @@
       h += '<p class="small muted">Conseils indicatifs. En cas de doute, montrez la plante à un jardinier ou à votre jardinerie.</p><div class="row"><button class="btn grow" data-act="diagedit">Modifier mes réponses</button><button class="btn grow" data-act="diagreset">Recommencer</button></div>';
       return { title: 'Diagnostic', html: h };
     }
-    h += T.photoCard(D, 'diag', 'Ma plante est malade', 'Prenez une photo de la partie abîmée (facultatif), puis dites ce que vous voyez.');
-    if (D.photo) h += '<label class="lbl">Que montre la photo ?</label><div class="chips">' + [['leaf', 'Feuille'], ['flower', 'Fleur'], ['fruit', 'Fruit'], ['bark', 'Tige'], ['auto', 'Je ne sais pas']].map(function (o) { return '<button class="chip' + (D.organ === o[0] ? ' on' : '') + '" data-act="dorgan" data-val="' + o[0] + '" aria-pressed="' + (D.organ === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div>';
+    h += T.photoCard(D, 'diag', 'Ma plante est malade', 'Prenez une photo de la partie abîmée : l\'application dit ce qu\'elle voit et ce qu\'il faut faire.').replace('<img class="photo" alt="Votre photo" src="' + T.esc(D.photo || '') + '">', '<img class="photo" style="max-height:26rem;object-fit:contain" data-act="dtouche" alt="Votre photo : touchez la partie abîmée" src="' + T.esc(D.marque || D.photo || '') + '">');
+    if (D.photo && T.plantnet.key()) h += '<label class="lbl">Que montre la photo ?</label><div class="chips">' + [['leaf', 'Feuille'], ['flower', 'Fleur'], ['fruit', 'Fruit'], ['bark', 'Tige'], ['auto', 'Je ne sais pas']].map(function (o) { return '<button class="chip' + (D.organ === o[0] ? ' on' : '') + '" data-act="dorgan" data-val="' + o[0] + '" aria-pressed="' + (D.organ === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div>';
     var st = T.plantnet.status();
-    if (D.photo) h += st === 'ok' ? '<p class="small muted" data-needs-net="1">La photo sera analysée en ligne, en plus de vos réponses.</p>' : (st === 'offline' ? '<p class="small muted">L\'analyse de la photo en ligne est en pause. La photo reste sur votre téléphone.</p>' + T.net.why('Le diagnostic se fait avec vos réponses.') : '<p class="small muted">Sans connexion ou service, la photo reste sur votre téléphone : le diagnostic se fait avec vos réponses.</p>');
-    h += '</div>' + plantPicker();
-    h += '<div class="card"><h3>Où voyez-vous le problème ?</h3><div class="chips">' + PARTS.map(function (p) { return '<button class="chip' + (D.parts[p[0]] ? ' on' : '') + '" data-act="dpart" data-p="' + p[0] + '" aria-pressed="' + !!D.parts[p[0]] + '">' + p[1] + '</button>'; }).join('') + '</div></div>';
+    if (D.photo) h += st === 'ok' ? '<p class="small muted" data-needs-net="1">La photo est aussi analysée en ligne.</p>' : (st === 'offline' ? '<p class="small muted">L\'analyse de la photo en ligne est en pause. La photo reste sur votre téléphone.</p>' + T.net.why('Le diagnostic se fait sur le téléphone.') : '');
+    h += '</div>' + (D.photo ? vuHtml() : '') + onlineHtml() + plantPicker();
+    h += '<div class="card"><h3>' + (D.photo ? 'Ajouter d\'autres signes (facultatif)' : 'Où voyez-vous le problème ?') + '</h3><div class="chips">' + PARTS.map(function (p) { return '<button class="chip' + (D.parts[p[0]] ? ' on' : '') + '" data-act="dpart" data-p="' + p[0] + '" aria-pressed="' + !!D.parts[p[0]] + '">' + p[1] + '</button>'; }).join('') + '</div></div>';
     var shown = PARTS.filter(function (p) { return D.parts[p[0]]; });
     if (!shown.length) h += '<p class="muted">Choisissez une ou plusieurs parties de la plante ci-dessus.</p>';
     shown.forEach(function (p) {

@@ -16,7 +16,7 @@
   /* ---------- Photo (commun à la reconnaissance et au diagnostic) ---------- */
   T.photoFlow = function (target, source) {
     T.native.photo(source).then(function (url) { return T.shrink(url, 1280); }).then(function (r) {
-      target.photo = r.dataUrl; target.blob = r.blob || dataUrlToBlob(r.dataUrl); target.results = null; target.error = ''; T.render(true);
+      target.photo = r.dataUrl; target.blob = r.blob || dataUrlToBlob(r.dataUrl); target.results = null; target.error = ''; if (target.lire) target.lire(); T.render(true);
     }).catch(function (e) {
       if (e && e.message === 'annule') return;
       T.toast('La photo n\'a pas pu être prise. Réessayez, ou choisissez une photo dans la galerie.', 3600);
