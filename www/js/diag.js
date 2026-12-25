@@ -41,13 +41,22 @@
   D.lire = function () {
     D.autos.forEach(function (s) { delete D.sel[s]; }); D.autos = []; D.vu = 'encours'; D.marque = null; D.show = false; D.online = null;
     var u = D.photo; if (!u || !T.lirePhoto) return;
-    T.lirePhoto(u).then(function (r) { if (D.photo === u) retenir(r); }, function () { if (D.photo === u) { D.vu = { feuille: false, signes: [] }; T.render(true); } });
+    var vide = function () { return { feuille: false, signes: [] }; }, rien = function () { return null; };
+    (T.modele ? T.modele.qualite(u).then(function (q) { return q.lumiere < QUALITE.sombre ? 'sombre' : (q.nettete < QUALITE.flou ? 'floue' : ''); }, function () { return ''; }) : Promise.resolve('')).then(function (mauvaise) {
+      if (D.photo !== u) return;
+      if (mauvaise && D.force !== u) { D.vu = { mauvaise: mauvaise, feuille: false, signes: [] }; T.render(true); return; }
+      return Promise.all([T.lirePhoto(u).then(null, vide), T.modele ? T.modele.lire(u).then(null, rien) : null]).then(function (r) {
+        if (D.photo !== u) return; r[0].modele = r[1]; retenir(r[0]);
+      });
+    }).catch(function () { if (D.photo === u) { D.vu = { feuille: false, signes: [] }; T.render(true); } });
     D.runOnline();
   };
+  var QUALITE = { sombre: 40, flou: 12 };
+  T.act.dforce = function () { D.force = D.photo; D.lire(); T.render(true); };
   function retenir(r) {
     D.vu = r;
-    r.signes.forEach(function (g) { if (!D.sel[g.s]) { D.sel[g.s] = true; D.autos.push(g.s); } D.parts.f = true; });
-    var g = r.signes[0], u = D.photo; if (!g) { T.render(true); return; }
+    if (!T.verdict.sansPlante(r)) r.signes.forEach(function (g) { if (!D.sel[g.s]) { D.sel[g.s] = true; D.autos.push(g.s); } D.parts.f = true; });
+    var g = r.signes[0], u = D.photo; T.render(true); if (!g || T.verdict.sansPlante(r)) return;
     var i = new Image(); i.onload = function () {
       var c = document.createElement('canvas'), k = c.getContext('2d'), R; c.width = i.naturalWidth; c.height = i.naturalHeight; k.drawImage(i, 0, 0);
       R = Math.max(c.width, c.height) * 0.11; k.lineWidth = R * 0.16; k.strokeStyle = '#fff'; k.beginPath(); k.arc(g.x * c.width, g.y * c.height, R, 0, 7); k.stroke(); k.lineWidth = R * 0.08; k.strokeStyle = '#c0392b'; k.stroke();
@@ -56,27 +65,53 @@
   }
   T.act.dtouche = function (el, ev) {
     var b = el.getBoundingClientRect(), W = el.naturalWidth, H = el.naturalHeight, k = Math.min(b.width / W, b.height / H), x = ((ev.clientX - b.left) - (b.width - W * k) / 2) / (W * k), y = ((ev.clientY - b.top) - (b.height - H * k) / 2) / (H * k);
-    if (!ev.clientX && !ev.clientY) return;
-    T.lireEndroit(D.photo, x, y).then(function (g) {
-      if (!g) { T.toast('Rien d\'anormal à cet endroit. Touchez le milieu de la partie abîmée.', 3600); return; }
-      D.autos.forEach(function (s) { delete D.sel[s]; }); D.autos = []; retenir({ feuille: true, signes: [g] });
+    if ((!ev.clientX && !ev.clientY) || x < 0 || y < 0 || x > 1 || y > 1 || D.vu === 'encours') return;
+    var u = D.photo, avant = D.vu;
+    D.vu = 'encours'; D.marque = null; T.render(true);
+    Promise.all([T.lireEndroit(u, x, y).then(null, function () { return null; }), T.modele ? T.modele.lire(u, { x: x, y: y, cote: 0.6 }).then(null, function () { return null; }) : null]).then(function (r) {
+      if (D.photo !== u) return;
+      if (!r[0]) T.toast('Pas de couleur anormale à cet endroit précis. Touchez le milieu de la partie abîmée.', 3600);
+      D.autos.forEach(function (s) { delete D.sel[s]; }); D.autos = [];
+      retenir({ feuille: true, signes: r[0] ? [r[0]] : [], modele: r[1] || (avant && avant.modele), touche: true });
     });
   };
+  var NIVEAU = { 'très probable': 'ok', probable: 'ok', possible: 'warn' };
+  function puces(l) { return l.map(function (k) { return '<button class="chip' + (D.sel[k] ? ' on' : '') + '" data-act="dsym" data-s="' + k + '" aria-pressed="' + !!D.sel[k] + '">' + T.esc(SYMP[k]) + '</button>'; }).join(''); }
+  function tete(titre, niveau, resume) { return '<p class="small muted" style="margin-bottom:0">Cause la plus probable</p><h3 style="margin-top:.1rem">' + T.esc(titre) + '</h3><div class="tags"><span class="tag ' + NIVEAU[niveau] + '">Confiance : ' + niveau + '</span></div><p>' + T.esc(resume) + '</p>'; }
+  function faire(l) { return '<p class="lbl">Les 3 choses à faire</p><ol class="steps">' + T.list(l.slice(0, 3)) + '</ol>'; }
+  function confirmer(l) { return '<p class="lbl">Pour confirmer, vérifiez sur la plante</p><ul>' + T.list(l.slice(0, 3)) + '</ul>'; }
   function vuHtml() {
-    if (D.vu === 'encours') return '<div class="card"><h3>Lecture de la photo…</h3><div class="spin-row">' + T.spin() + '</div></div>';
+    if (D.vu === 'encours') return '<div class="card" id="dvu"><h3>Lecture de la photo…</h3><p class="small muted">Quelques secondes.</p><div class="spin-row">' + T.spin() + '</div></div>';
     if (!D.vu) return '';
-    var S = D.vu.signes, h = '<div class="card"><h2>D\'après votre photo</h2>';
-    if (!S.length) return h + '<p>' + (D.vu.feuille ? 'La feuille paraît bien verte : je ne vois pas de zone abîmée tout seul.' : 'Je ne distingue pas bien la feuille.') + ' <b>Touchez la partie abîmée sur la photo</b>, ou choisissez les signes plus bas.</p></div>';
-    h += '<ul>' + S.map(function (g) { return '<li><b>' + DIRE[g.s] + '</b> ' + OU[g.ou] + '.</li>'; }).join('') + '</ul>';
-    var res = D.compute(), d = res[0] && res[0].d;
-    if (d) {
-      h += '<p class="small muted" style="margin-bottom:0">Cause la plus probable</p><h3 style="margin-top:.1rem">' + T.esc(d.nom) + '</h3><p>' + T.esc(d.resume) + '</p><ol class="steps">' + T.list(d.solutions.slice(0, 3)) + '</ol><a class="btn primary block" href="#/maladie/' + T.esc(d.id) + '">Tout savoir : ' + T.esc(d.nom) + '</a>';
-      if (S[0].s === 'f_jaunissent' && /^(exces-arrosage|carence-azote|pourriture-racines)$/.test(d.id)) h += '<div class="notice" style="margin-top:.7rem"><b>Une seule vieille feuille du bas ?</b> C\'est souvent normal : la plante l\'abandonne pour en faire de nouvelles. Coupez-la quand elle est toute jaune. Si plusieurs feuilles jaunissent, suivez les conseils ci-dessus.</div>';
-      if (res.length > 1) h += '<p class="lbl">Autres causes possibles</p>' + res.slice(1, 3).map(function (r) { return '<a class="item" href="#/maladie/' + T.esc(r.d.id) + '"><b>' + T.esc(r.d.nom) + '</b><i>' + T.esc(r.d.resume) + '</i></a>'; }).join('');
+    var v = D.vu, S = v.signes, h = '<div class="card" id="dvu"><h2>D\'après votre photo</h2>';
+    var refaire = '<p class="lbl">Pour refaire la photo</p><ul>' + T.list(['Mettez-vous à la lumière du jour, sans flash ni ombre sur la feuille.', 'Approchez-vous : une seule feuille doit remplir presque tout l\'écran.', 'Tenez le téléphone immobile et touchez l\'écran pour faire la mise au point.']) + '</ul><p><b>Vous pouvez aussi répondre aux questions plus bas</b> : le diagnostic marche sans photo.</p>';
+    if (v.mauvaise) return h + '<div class="notice warn"><b>' + (v.mauvaise === 'sombre' ? 'La photo est trop sombre.' : 'La photo est floue.') + '</b> Je préfère ne rien affirmer.</div>' + refaire + '<button class="btn block" data-act="dforce">Lire quand même cette photo</button></div>';
+    var res = D.compute(), couleurs = res[0] && res[0].d.id, r = T.verdict.juger(v, D.plantId, couleurs);
+    if (r.type === 'rien') return h + '<div class="notice warn"><b>Je ne vois pas de plante sur cette photo.</b></div>' + refaire + '<p class="small muted">Si c\'est bien une feuille, touchez-la sur la photo.</p></div>';
+    h += '<p class="lbl">Ce que je vois</p>' + (S.length ? '<ul>' + S.map(function (g) { return '<li><b>' + DIRE[g.s] + '</b> ' + OU[g.ou] + '.</li>'; }).join('') + '</ul>' : '<p>Une feuille, sans zone abîmée nette à la couleur.</p>');
+    if (r.plante) h += '<p class="small">La feuille ressemble à une feuille de : <b>' + T.esc(r.plante) + '</b>. Si ce n\'est pas votre plante, choisissez la vôtre plus bas : la réponse sera corrigée.</p>' + (D.plantId ? '' : '<div class="notice">Je reconnais les maladies des feuilles de tomate, poivron, pomme de terre, fraisier, pommier, vigne, cerisier, pêcher, maïs et courge. Pour une autre plante, ne vous fiez pas à la photo seule : choisissez votre plante et répondez aux questions.</div>');
+    var d = r.id && r.id !== 'saine' ? T.maladie(r.id) : null, q = S.length ? (VERIF[S[0].s] || []) : [];
+    if (r.type === 'saine') {
+      h += tete('Pas de maladie reconnue : la feuille paraît saine', r.niveau, 'Si la plante va mal quand même, le problème est peut-être ailleurs : racines, arrosage, insectes sous les feuilles.') +
+        faire(['Regardez le dessous des feuilles et les jeunes pousses : insectes, toiles, duvet.', 'Enfoncez un doigt dans la terre : arrosez seulement si elle est sèche, videz la soucoupe si elle est pleine d\'eau.', 'Surveillez une semaine et reprenez en photo la partie qui change.']) +
+        confirmer(['La feuille a la même couleur que les autres feuilles saines.', 'Aucune tache ni trou quand on la regarde à contre-jour.']);
+      q = ['f_insectes_visibles', 'f_toiles_fines', 'f_trous', 'f_fanent_molles', 'f_jaunissent'];
+    } else if (d) {
+      h += tete(d.nom, r.niveau, d.resume) + faire(d.solutions) + confirmer(d.reconnaitre) + '<a class="btn primary block" href="#/maladie/' + T.esc(d.id) + '">Tout savoir : ' + T.esc(d.nom) + '</a>';
+      if (S.length && S[0].s === 'f_jaunissent' && /^(exces-arrosage|carence-azote|pourriture-racines)$/.test(d.id)) h += '<div class="notice" style="margin-top:.7rem"><b>Une seule vieille feuille du bas ?</b> C\'est souvent normal : la plante l\'abandonne pour en faire de nouvelles. Coupez-la quand elle est toute jaune. Si plusieurs feuilles jaunissent, suivez les conseils ci-dessus.</div>';
+      var autres = [];
+      if (r.autre) autres.push(T.maladie(r.autre));
+      res.forEach(function (x) { if (autres.length < 2 && x.d.id !== d.id && x.d.id !== r.autre) autres.push(x.d); });
+      autres = autres.filter(Boolean);
+      if (autres.length) h += '<p class="lbl">Autres causes possibles</p>' + autres.map(function (x) { return '<a class="item" href="#/maladie/' + T.esc(x.id) + '"><b>' + T.esc(x.nom) + '</b><i>' + T.esc(x.resume) + '</i></a>'; }).join('');
+    } else {
+      h += tete('Rien de net sur cette photo', 'possible', 'Le plus souvent, c\'est un souci d\'arrosage ou de petits insectes peu visibles. Touchez la partie abîmée pour que je la regarde de près.') +
+        faire(['Touchez la partie abîmée sur la photo, ou reprenez-la de plus près.', 'Enfoncez un doigt dans la terre : arrosez seulement si elle est sèche.', 'Regardez le dessous des feuilles : insectes, toiles, duvet.']) +
+        confirmer(['La terre est-elle sèche, ou au contraire détrempée ?', 'Voit-on des insectes ou des toiles sous les feuilles ?']);
+      q = ['f_jaunissent', 'f_taches_brunes', 'f_insectes_visibles', 'f_fanent_molles', 'f_trous'];
     }
-    var q = (VERIF[S[0].s] || []);
-    if (q.length) h += '<p class="lbl">Pour être sûr, touchez ce qui est vrai aussi :</p><div class="chips">' + q.map(function (k) { return '<button class="chip' + (D.sel[k] ? ' on' : '') + '" data-act="dsym" data-s="' + k + '" aria-pressed="' + !!D.sel[k] + '">' + T.esc(SYMP[k]) + '</button>'; }).join('') + '</div>';
-    return h + '<p class="small muted">La photo est lue sur votre téléphone. Une photo ne montre pas tout : les racines et la terre se vérifient à la main. Mauvais endroit entouré ? Touchez la partie abîmée sur la photo.</p></div>';
+    if (q.length) h += '<p class="lbl">Touchez ce qui est vrai aussi :</p><div class="chips">' + puces(q) + '</div>';
+    return h + '<p class="small muted">La photo est lue sur votre téléphone. C\'est un avis, pas une certitude : une photo ne montre ni les racines ni la terre, et la reconnaissance ne connaît qu\'une partie des plantes et des maladies. Mauvais endroit ? Touchez la partie abîmée sur la photo.</p><p class="small muted">Reconnaissance apprise avec les photos publiques PlantVillage (licence CC BY-SA 3.0) et PlantDoc (licence CC BY 4.0).</p></div>';
   }
   function partOf(id) { for (var i = 0; i < PARTS.length; i++) if (id.indexOf(PARTS[i][0] + '_') === 0) return PARTS[i][0]; return 'g'; }
   function selIds() { return Object.keys(D.sel).filter(function (k) { return D.sel[k]; }); }
@@ -86,6 +121,7 @@
     var sel = selIds(), plant = D.plantId ? T.plante(D.plantId) : null, m = T.monthNow(), out = [];
     if (!sel.length) return out;
     T.D.maladies.forEach(function (d) {
+      if (d.photo && !(plant && (d.plantes || []).indexOf(plant.id) >= 0)) return;
       var sy = d.symptomes || [], hit = sy.filter(function (s) { return sel.indexOf(s) >= 0; }).length;
       if (!hit) return;
       var score = (hit / sel.length) * 0.6 + (hit / Math.max(1, sy.length)) * 0.4;
@@ -144,7 +180,7 @@
   T.act.dpart = function (el) { var k = el.getAttribute('data-p'); D.parts[k] = !D.parts[k]; T.render(true); };
   T.act.dsym = function (el) { var k = el.getAttribute('data-s'); D.sel[k] = !D.sel[k]; T.render(true); };
   T.act.dorgan = function (el) { D.organ = el.getAttribute('data-val'); T.render(true); };
-  T.act.diagreset = function () { D.vu = null; D.marque = null; D.autos = []; D.photo = null; D.blob = null; D.plantId = ''; D.sel = {}; D.parts = {}; D.show = false; D.online = null; D.error = ''; T.render(); };
+  T.act.diagreset = function () { D.vu = null; D.force = null; D.marque = null; D.autos = []; D.photo = null; D.blob = null; D.plantId = ''; D.sel = {}; D.parts = {}; D.show = false; D.online = null; D.error = ''; T.render(); };
   T.act.diagedit = function () { D.show = false; T.render(); };
   T.act.diaggo = function () {
     if (!selIds().length) { T.toast('Choisissez au moins un signe visible sur la plante.'); return; }
@@ -169,6 +205,10 @@
       var res = D.compute(), sel = selIds();
       h += '<div class="hero"><h2>Diagnostic</h2><p>D\'après ce que vous avez observé (' + sel.length + ' signe' + (sel.length > 1 ? 's' : '') + ').</p></div>';
       if (D.photo) h += '<img class="photo" style="max-height:26rem;object-fit:contain" alt="Votre photo" src="' + T.esc(D.marque || D.photo) + '">';
+      if (D.photo && D.vu && D.vu !== 'encours' && !D.vu.mauvaise) {
+        var ph = T.verdict.juger(D.vu, D.plantId, ''), pm = ph.type === 'maladie' && T.maladie(ph.id);
+        if (pm) h += '<a class="item" href="#/maladie/' + T.esc(pm.id) + '"><div class="tags"><span class="tag ' + NIVEAU[ph.niveau] + '">D\'après la photo : ' + ph.niveau + '</span></div><b>' + T.esc(pm.nom) + '</b><i>' + T.esc(pm.resume) + '</i></a>';
+      }
       if (D.busy) h += '<div class="spin-row">' + T.spin() + '</div>';
       if (D.error) h += '<div class="notice warn">' + T.esc(D.error) + '</div>';
       if (D.online) h += onlineHtml();

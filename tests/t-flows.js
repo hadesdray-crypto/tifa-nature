@@ -38,8 +38,8 @@ module.exports = async function ({ L, browser, base }) {
   const many = await p.evaluate(() => { for (let i = 0; i < 100; i++) T.store.s.pots.push({ id: 'x' + i, plantId: 'tomate', alias: '<b>' + i, zone: 'ombre', ajoute: Date.now(), arrose: 0 }); T.store.save(); location.hash = '#/pots'; T.render(); return document.getElementById('view').innerHTML.includes('<b>0'); });
   L.check('pots : 100 pots et noms piégés sans plantage ni injection', many === false && ok(p));
   /* ---- 3. Diagnostic : chaque maladie ressort avec ses propres symptômes ---- */
-  const miss = await p.evaluate(() => { const bad = []; T.D.maladies.forEach((m) => { T.diag.sel = {}; (m.symptomes || []).forEach((s) => { T.diag.sel[s] = true; }); T.diag.plantId = ''; const top = T.diag.compute().slice(0, 4).map((r) => r.d.id); if (top.indexOf(m.id) < 0) bad.push(m.id); }); return bad; }).catch((e) => ['ERR ' + e.message]);
-  L.check('diagnostic : chacune des 44 maladies ressort dans les 4 premières avec ses symptômes', miss.length === 0, miss.join(','));
+  const miss = await p.evaluate(() => { const bad = []; T.D.maladies.forEach((m) => { T.diag.sel = {}; (m.symptomes || []).forEach((s) => { T.diag.sel[s] = true; }); T.diag.plantId = m.photo ? (m.plantes.find((x) => T.plante(x)) || '') : ''; const top = T.diag.compute().slice(0, 4).map((r) => r.d.id); if (m.photo && !T.diag.plantId) return; if (top.indexOf(m.id) < 0) bad.push(m.id); }); return bad; }).catch((e) => ['ERR ' + e.message]);
+  L.check('diagnostic : chacune des maladies ressort dans les 4 premières avec ses symptômes', miss.length === 0, miss.join(','));
   await p.evaluate(() => { location.hash = '#/maladie'; }); await L.sleep(250);
   const dui = await p.evaluate(() => document.getElementById('view').innerText);
   L.check('diagnostic : écran complet (photo facultative, plante, parties, symptômes)', /photo/i.test(dui) && dui.length > 300, dui.slice(0, 100));

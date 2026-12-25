@@ -116,7 +116,7 @@
     T.D.maladies.forEach(function (d) {
       var phr = (ALIAS[d.id] || []).slice();
       var nm = d.nom.replace(/\([^)]*\)/g, ' '); phr.push(nm);
-      (/\(([^)]+)\)/.exec(d.nom) || []).slice(1).forEach(function (x) { phr.push(x); });
+      (!d.photo && /\(([^)]+)\)/.exec(d.nom) || []).slice(1).forEach(function (x) { phr.push(x); });
       uniq(phr.map(singStr)).forEach(function (ph) { if (ph) MAL.push({ d: d, ph: ph, n: ph.split(' ').length }); });
     });
   }

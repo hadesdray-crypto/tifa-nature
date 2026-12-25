@@ -15,7 +15,7 @@ module.exports = async function ({ L, browser, base }) {
     });
     return { n: T.D.plantes.length, m: T.D.maladies.length, c: T.D.conseils.length, g: T.D.guides.length, cal: T.D.calendrier.length, z: T.D.pots.length, bad: bad.slice(0, 8) };
   });
-  L.check('données : ' + data.n + ' plantes, ' + data.m + ' maladies, ' + data.c + ' conseils, ' + data.g + ' guides, ' + data.cal + ' mois, ' + data.z + ' zones', data.n >= 85 && data.m === 44 && data.c === 70 && data.g === 10 && data.cal === 12 && data.z === 5);
+  L.check('données : ' + data.n + ' plantes, ' + data.m + ' maladies, ' + data.c + ' conseils, ' + data.g + ' guides, ' + data.cal + ' mois, ' + data.z + ' zones', data.n >= 85 && data.m === 58 && data.c === 70 && data.g === 10 && data.cal === 12 && data.z === 5);
   L.check('données : références et mois valides, aucun emoji', data.bad.length === 0, data.bad.join(' | '));
   /* --- recherche --- */
   const top = (q, f) => ev((q, f) => T.search.plants(q, f || {}).slice(0, 5).map((r) => r.p.id), q, f);
