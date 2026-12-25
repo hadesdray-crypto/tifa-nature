@@ -45,9 +45,17 @@
     if (!sf(function () { return T.store.s.settings.region; }, '')) h += '<a class="item" href="#/calendrier"><b>Choisir ma région</b><i>Les dates s\'adaptent à votre climat</i></a>';
     if (cm) h += '<div class="card"><h3>Ce mois-ci : ' + T.esc(cm.nom) + '</h3><p>' + T.esc(cm.resume) + '</p><ul>' + T.list(cm.aFaire.slice(0, 3)) + '</ul><a class="btn block" href="#/calendrier/' + cm.mois + '">Voir tout le mois</a></div>';
     if (tip) h += '<h2>Conseil du jour</h2>' + T.learn.tipCard(tip);
-    h += '</details>';
+    h += '</details>' + encartAmelio();
     return { title: 'Tifa Nature', html: h };
   }, true);
+
+  /* ---------- Encart « Améliorations à apporter » (ameliorations.js) ---------- */
+  function encartAmelio() { return '<div class="card"><h3>Améliorations à apporter</h3><p class="muted small">Une idée ou un défaut ? Écrivez-le, gardez-le, envoyez-le quand vous voulez.</p><button class="btn block" data-amelio>Écrire une idée</button></div>'; }
+  window.AMELIO_CFG = {
+    app: 'Tifa Nature', version: function () { return T.cfg.VERSION_WEB; }, page: function () { return T.signaler ? T.signaler.page().title : ''; },
+    lire: function () { return (T.store.s && T.store.s.ameliorations) || []; }, ecrire: function (l) { T.store.s.ameliorations = l; T.store.save(); },
+    fond: 'var(--bg)', carte: 'var(--card)', texte: 'var(--text)', doux: 'var(--muted)', bord: 'var(--line)', accent: 'var(--primary)', surAccent: 'var(--primary-t)'
+  };
 
   /* ---------- Plus ---------- */
   function link(href, t, s) { return '<a class="item" href="' + href + '"><b>' + T.esc(t) + '</b>' + (s ? '<i>' + T.esc(s) + '</i>' : '') + '</a>'; }
@@ -84,7 +92,7 @@
     }
     h += '<button class="btn block" style="margin-top:.6rem" data-act="voicesettings">Effacer ou ajouter des voix</button>';
     h += '<p class="muted small">Les voix sont stockées par Android. Ce bouton ouvre l\'écran du téléphone où l\'on installe ou supprime des langues vocales. Sinon : réglages du téléphone, « Synthèse vocale », roue dentée du moteur « Google », « Installer les données vocales ».</p>';
-    h += '</div>' + T.net.reglagesHtml(seg) + '<div class="card"><h2>Mises à jour</h2><p class="muted small">Version ' + T.esc(T.cfg.VERSION_WEB) + '. Rechercher une nouvelle version de l\'application.</p><a class="btn block" href="#/maj">Mises à jour</a></div><div class="card"><h2>Mes données</h2><p class="muted small">Vos pots et réglages restent uniquement sur votre téléphone.</p><button class="btn danger" data-act="resetdata">Effacer mes pots et réglages</button></div>';
+    h += '</div>' + T.net.reglagesHtml(seg) + encartAmelio() + '<div class="card"><h2>Mises à jour</h2><p class="muted small">Version ' + T.esc(T.cfg.VERSION_WEB) + '. Rechercher une nouvelle version de l\'application.</p><a class="btn block" href="#/maj">Mises à jour</a></div><div class="card"><h2>Mes données</h2><p class="muted small">Vos pots et réglages restent uniquement sur votre téléphone.</p><button class="btn danger" data-act="resetdata">Effacer mes pots et réglages</button></div>';
     return { title: 'Réglages', html: h, after: function () { T.voiceWheel(document.getElementById('vw-box')); } };
   });
   T.act.setscale = function (el) { T.set().scale = parseFloat(el.getAttribute('data-val')) || 1; T.store.save(); T.applyDisplay(); T.render(true); };

@@ -65,6 +65,7 @@
 
   /* ---------- Bouton retour Android ---------- */
   function onBack() {
+    if (window.AMELIO && window.AMELIO.fermer()) return;
     var top = T.modalStack[T.modalStack.length - 1];
     if (top) { if (top.o.dismissable === false) return; top.close(); return; }
     if (!T.cur.root) { T.act.back(); return; }
