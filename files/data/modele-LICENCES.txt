@@ -1,0 +1,18 @@
+Modèle de reconnaissance des feuilles (data/modele-feuille.js) - origine et licences
+
+Base du réseau : EfficientNet-Lite0, poids entraînés par Google sur des images générales (ImageNet),
+distribués par le paquet PyPI efficientnet_lite0_pytorch_model 0.1.0 (ML Illustrated), licence Apache 2.0.
+https://github.com/ml-illustrated/efficientnet_lite0_pytorch_model
+Modifications : dernière couche remplacée, réentraînement, poids réduits à 8 bits.
+
+Photos d'apprentissage (les photos elles-mêmes ne sont pas dans l'application) :
+- PlantVillage (D. P. Hughes, M. Salathé, S. P. Mohanty), licence CC BY-SA 3.0.
+  https://github.com/spMohanty/PlantVillage-Dataset
+- PlantDoc (D. Singh, N. Jain et al., 2019), licence CC BY 4.0.
+  https://github.com/pratikkayal/PlantDoc-Dataset
+- TrashNet (G. Thung), licence MIT (exemples « ce n'est pas une feuille »). Copyright (c) 2017 Gary Thung.
+  https://github.com/garythung/trashnet
+
+Texte des licences : https://www.apache.org/licenses/LICENSE-2.0
+https://creativecommons.org/licenses/by-sa/3.0/  https://creativecommons.org/licenses/by/4.0/
+https://opensource.org/license/mit
