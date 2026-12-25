@@ -185,7 +185,7 @@
     if (D.photo && T.plantnet.key()) h += '<label class="lbl">Que montre la photo ?</label><div class="chips">' + [['leaf', 'Feuille'], ['flower', 'Fleur'], ['fruit', 'Fruit'], ['bark', 'Tige'], ['auto', 'Je ne sais pas']].map(function (o) { return '<button class="chip' + (D.organ === o[0] ? ' on' : '') + '" data-act="dorgan" data-val="' + o[0] + '" aria-pressed="' + (D.organ === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div>';
     var st = T.plantnet.status();
     if (D.photo) h += st === 'ok' ? '<p class="small muted" data-needs-net="1">La photo est aussi analysée en ligne.</p>' : (st === 'offline' ? '<p class="small muted">L\'analyse de la photo en ligne est en pause. La photo reste sur votre téléphone.</p>' + T.net.why('Le diagnostic se fait avec la photo et vos réponses.') : '');
-    h += '</div>' + (D.photo ? vuHtml() : '') + onlineHtml() + plantPicker();
+    h += '</div>' + (D.photo ? vuHtml() : '') + onlineHtml() + (T.gemini && D.vu !== 'encours' ? T.gemini.html() : '') + plantPicker();
     h += '<div class="card"><h3>' + (D.photo ? 'Ajouter d\'autres signes (facultatif)' : 'Où voyez-vous le problème ?') + '</h3><div class="chips">' + PARTS.map(function (p) { return '<button class="chip' + (D.parts[p[0]] ? ' on' : '') + '" data-act="dpart" data-p="' + p[0] + '" aria-pressed="' + !!D.parts[p[0]] + '">' + p[1] + '</button>'; }).join('') + '</div></div>';
     var shown = PARTS.filter(function (p) { return D.parts[p[0]]; });
     if (!shown.length) h += '<p class="muted">Choisissez une ou plusieurs parties de la plante ci-dessus.</p>';
