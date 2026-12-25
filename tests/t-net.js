@@ -113,7 +113,7 @@ module.exports = async function ({ L, browser, base }) {
   await go(p, '#/maladie', 300);
   await p.evaluate(() => { T.diag.photo = 'data:image/jpeg;base64,/9j/4AAQ'; T.diag.blob = new Blob(['x'], { type: 'image/jpeg' }); T.render(true); }); await L.sleep(200);
   vt = await view(p);
-  L.check('analyse de photo de maladie : raison écrite et diagnostic par réponses proposé', /Demande une connexion internet/.test(vt) && /le diagnostic se fait avec vos réponses/i.test(vt), vt.slice(0, 400));
+  L.check('analyse de photo de maladie : raison écrite et diagnostic par réponses proposé', /Demande une connexion internet/.test(vt) && /le diagnostic se fait avec la photo et vos réponses/i.test(vt), vt.slice(0, 400));
   await p.evaluate(() => { T.diag.photo = null; T.diag.blob = null; T.ident.photo = null; T.ident.blob = null; });
   await p.evaluate(() => { delete T.store.s.plantnet; T.render(true); });
   await go(p, '#/photo/precise', 300);
