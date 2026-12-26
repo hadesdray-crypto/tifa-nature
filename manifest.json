@@ -1,0 +1,514 @@
+{
+ "version": "1.12.0",
+ "versionCode": 22,
+ "date": "2026-12-26",
+ "minNative": 1,
+ "changes": [
+  "Nouveau : parlez à Feuille. Dites « je veux connaître cette plante » : elle demande le nom, la trouve, puis demande si vous voulez l'arroser, la placer, la soigner…",
+  "Perdu ? « Demandez à Feuille » est en bas de chaque page : elle vous emmène au bon endroit.",
+  "Chaque fiche commence par « Que faire avec elle » : l'eau, la lumière, le froid, et ce qu'il faut faire ce mois-ci.",
+  "Le haut des pages prend moins de place."
+ ],
+ "files": [
+  {
+   "path": "css/botanique.css",
+   "sha256": "40b82af434002a502f8ffd9befd23d2502d19f43b9d1eea0c5a457ff95b46dbe",
+   "size": 9058
+  },
+  {
+   "path": "css/m-assiette.css",
+   "sha256": "41a2d29de6d300137433fa4f251f94a87271b141f909798e1328fc4066d4857a",
+   "size": 2154
+  },
+  {
+   "path": "css/m-assistant.css",
+   "sha256": "e540ab3a568b9911e20efff3bee613509a09df06aa0a7a1f583db323a6900658",
+   "size": 510
+  },
+  {
+   "path": "css/m-calculs.css",
+   "sha256": "744885e5cafbd85c3d8f04f4cc0973f0d4e82836b078315760a716c3406b1923",
+   "size": 588
+  },
+  {
+   "path": "css/m-carnet.css",
+   "sha256": "a2fbc84e74d23c3b861820a5ec87e72b5f3c077e4a5ee11327431be36d534728",
+   "size": 476
+  },
+  {
+   "path": "css/m-dossier.css",
+   "sha256": "d341aa6b78c1eddff6a009e4381c3f8f9a14c3b93f109fc55cf35f91f57a7004",
+   "size": 3310
+  },
+  {
+   "path": "css/m-engrais.css",
+   "sha256": "b14e4d91e90f3d5a6eeb997167c4fbacb6daa25b145dfafbc63258ee301f8b41",
+   "size": 2855
+  },
+  {
+   "path": "css/m-feuille.css",
+   "sha256": "65f2364362180502032c6a824a754c4f104fcf6c004fb213803e23c7ce98b4da",
+   "size": 5552
+  },
+  {
+   "path": "css/m-gestes.css",
+   "sha256": "0eef98ce01b2131a04161d96853572bf716f85f0d90e10964736fe1c1929ce57",
+   "size": 6319
+  },
+  {
+   "path": "css/m-insectes.css",
+   "sha256": "53875b0d045ea54500d0c2da0fe3c595d5ca87a3287bfefd166d69bb54ca46cf",
+   "size": 2996
+  },
+  {
+   "path": "css/m-jardin.css",
+   "sha256": "37960c0c239c97a2030c008a4b6ce7e0370a3a8b449fe403b14b3e144612f78e",
+   "size": 3517
+  },
+  {
+   "path": "css/m-labo.css",
+   "sha256": "61fade3222641a2365af24e46062cd4fe62f274d39cbdf0dca5d761a93035216",
+   "size": 4871
+  },
+  {
+   "path": "css/m-meteo.css",
+   "sha256": "7ca94ef55d218178ab9d43391dd4bd4ed28b9d5d71b5c3a39b34ac2e930b5876",
+   "size": 628
+  },
+  {
+   "path": "css/m-musique.css",
+   "sha256": "3e8faa63c7b08c6066f554c78363e051e35fa896a0507f213635e2d4950fc505",
+   "size": 2605
+  },
+  {
+   "path": "css/m-net.css",
+   "sha256": "ebf95025dc03ae74144bff0ae38f1b98aaaf7e3cb8d8592a5e94dabb52192ef3",
+   "size": 1655
+  },
+  {
+   "path": "css/m-parler.css",
+   "sha256": "fe7fc7408a93a5f627fbe96b51c981047fcc8f5747d17d178468138c9e4b42e4",
+   "size": 1700
+  },
+  {
+   "path": "css/m-planning.css",
+   "sha256": "1885e7952b750fd3d482ccfa1ce9cdf6b1cd6a756e0569104650454276790410",
+   "size": 449
+  },
+  {
+   "path": "css/m-reconnaitre.css",
+   "sha256": "04aea22d11dad10958d171ac69d0fac76c22404db6210131ac92981bf64455d1",
+   "size": 2150
+  },
+  {
+   "path": "css/m-region.css",
+   "sha256": "2b3f6c01e52a7d74be8bc9efacf67cce872e16fe839f0105bab4488ae9f498c9",
+   "size": 745
+  },
+  {
+   "path": "css/m-silence.css",
+   "sha256": "f0c2ef6acfb9527de5383ef19e32a2180caa253282967f538e80f62cec37a0d9",
+   "size": 3468
+  },
+  {
+   "path": "css/style.css",
+   "sha256": "c5c5e6796118db67732d155478f9ccd8dfebf460b614e1702dab10f9464ffeeb",
+   "size": 16210
+  },
+  {
+   "path": "data/comestibles.js",
+   "sha256": "25e3865272d629ce7ebaada52f2df54b108b18e42c6d4c5263a9a10472041cfc",
+   "size": 62444
+  },
+  {
+   "path": "data/conseils.js",
+   "sha256": "0e09bd5b87ee719c147cd5dd2e82ddd447b35fe0814f6e84ef456b0a17dadd6a",
+   "size": 42459
+  },
+  {
+   "path": "data/decouvertes.js",
+   "sha256": "ad984f06d1a087fdfcae6ee29d62cef3fc7389edec4a381b6f069a2202693fcc",
+   "size": 56963
+  },
+  {
+   "path": "data/engrais.js",
+   "sha256": "e2016142c3322fb5535b96db4b8df8dad73ac40cad18ac6cbd6b10b648258087",
+   "size": 54915
+  },
+  {
+   "path": "data/gestes.js",
+   "sha256": "5285f858bdf167770fc6bf42ec6b90e9df984e52f417497ec019ae3d3e9c8d29",
+   "size": 104609
+  },
+  {
+   "path": "data/insectes.js",
+   "sha256": "95326905f46df83be38adc539b7c1c7b9eb9e2a6b288593b559f161aa4781580",
+   "size": 67034
+  },
+  {
+   "path": "data/maladies-photo.js",
+   "sha256": "238a289b3afb05d1fb1f7f8b4ad25df49658fc860d6040c24fece507b7644539",
+   "size": 16241
+  },
+  {
+   "path": "data/maladies.js",
+   "sha256": "a3d471d508a833ce4cf2a91b5e1798a10ec0ed025b2393050912eea4dab53fda",
+   "size": 49252
+  },
+  {
+   "path": "data/modele-LICENCES.txt",
+   "sha256": "9226684af981bc078d0884f38ebab455115f91a73f51aad1dc54bb0ecce47264",
+   "size": 1401
+  },
+  {
+   "path": "data/modele-feuille.js",
+   "sha256": "37052f0029a295e6612c551c619306fb37a75d0a022f056b2609fb94fbff4c8c",
+   "size": 4735249
+  },
+  {
+   "path": "data/modele-plantes.js",
+   "sha256": "03a886916be80eaeb93ccc4b236e6c6c810d80dd55062991d343c083c9ff6f54",
+   "size": 9420339
+  },
+  {
+   "path": "data/noms-plantes.js",
+   "sha256": "ca12fb02034ca48b2525f1812719191a1a7187fa990fc52c8b74aca86b9bac24",
+   "size": 84000
+  },
+  {
+   "path": "data/plantes-deco.js",
+   "sha256": "5ca703b39869ef8b2d502cd547685e6a50b9ca8e366954a4b7b52369464eef4e",
+   "size": 56127
+  },
+  {
+   "path": "data/plantes-plus.js",
+   "sha256": "117a53be3baa0741c06d60eda446567d093ffe88a5de4c8b81d280ad4cc72cb4",
+   "size": 88102
+  },
+  {
+   "path": "data/plantes-potager.js",
+   "sha256": "e44e613cef471b76a8f216edd29b594a0ad835e610c81c2bdd77b2058979e45e",
+   "size": 43506
+  },
+  {
+   "path": "data/toxicite-1.js",
+   "sha256": "c3ab6c4f21ab84685ebd7807586b034e85a0457b4df9fba27662e077563bbcee",
+   "size": 106148
+  },
+  {
+   "path": "data/toxicite-2.js",
+   "sha256": "b3a99c4dc706cf479678167f6fb2f9bc567280890302d9f817004e257ca9d18d",
+   "size": 77469
+  },
+  {
+   "path": "data/toxicite-3.js",
+   "sha256": "34663a251397eb548925f1298263407e29f8d22508ecc65b1ed349e197ab90c8",
+   "size": 66163
+  },
+  {
+   "path": "data/toxicite-4.js",
+   "sha256": "5bb46a2d8a36681fdd38ec9cf136b0a0a17e1d52300ad6c4a080c2931c5c7e35",
+   "size": 60565
+  },
+  {
+   "path": "index.html",
+   "sha256": "6a6d9625303021cc85344838f2e29977800c3ef7642853970ea5034e0b3843ce",
+   "size": 6466
+  },
+  {
+   "path": "js/ameliorations.js",
+   "sha256": "8163f5219275a13c5c91872a86c103378f18a92be87344b614ed512cb61b8923",
+   "size": 13285
+  },
+  {
+   "path": "js/app.js",
+   "sha256": "847079bdb1e5a0e84d6a76f79dd6fc274e74509759e045dbdda0a99ab0e8b9e5",
+   "size": 7754
+  },
+  {
+   "path": "js/assiette.js",
+   "sha256": "e9c8a5d46eea23a0f5c9acb47189bd4d8eb9a9332b4897e483170951259444ad",
+   "size": 30857
+  },
+  {
+   "path": "js/assistant.js",
+   "sha256": "8259f4098450cda91977a0032dc55aaced569b7dd3e19a49ab1b4d2480b6ab46",
+   "size": 46968
+  },
+  {
+   "path": "js/calculs.js",
+   "sha256": "af8f3bfb9787de846cef935abf20dd7621b63a11eff9bd84baa62770924a226a",
+   "size": 19643
+  },
+  {
+   "path": "js/carnet.js",
+   "sha256": "b89dc9d2debffeda7b03b8ee3356d790cf04b255aa8c7f8f50028a1c2ea6bf95",
+   "size": 13548
+  },
+  {
+   "path": "js/catalogue.js",
+   "sha256": "7647b83a338bcf15a8367c7a97a46873ff5ee6b451bba328f69479fd451170c2",
+   "size": 22989
+  },
+  {
+   "path": "js/config.js",
+   "sha256": "88e6d44e8cbb839e152e6e562145e8357a6bd9dcd0f48ca295c4a1477e10db5d",
+   "size": 1341
+  },
+  {
+   "path": "js/core.js",
+   "sha256": "b07f808dbd6fad0140d91ac65c6232934619adbe17b1cd9fd561b2b0924d017d",
+   "size": 12031
+  },
+  {
+   "path": "js/diag.js",
+   "sha256": "d8a3c66e09860e94e5ad2054f730a34a30fb90438dace3f79be5e99403e9b3e9",
+   "size": 34594
+  },
+  {
+   "path": "js/dossier.js",
+   "sha256": "2ee189f7914ac8d80d5ee8933a011e17c2db93d286e625ca870e5db6dc99f4ad",
+   "size": 47685
+  },
+  {
+   "path": "js/engrais.js",
+   "sha256": "e3279d54e6697a69c1d45bbb6d8c032004e9c63cd1ac7be4305b75cf64b2e9f4",
+   "size": 18054
+  },
+  {
+   "path": "js/feedback-config.js",
+   "sha256": "512e51c67c73f4668f4351566494e2a07dc48929cbd8c5c514ccf2d6795bda1b",
+   "size": 538
+  },
+  {
+   "path": "js/feuille.js",
+   "sha256": "576d0d910b0c052f70e54dc93838a9f06074ce37a67c768ce4f29d05e2601fab",
+   "size": 60420
+  },
+  {
+   "path": "js/gemini.js",
+   "sha256": "fcd0b6b65ccc205ae4db68bee746c4becb63da019b214ade06e087f3255c17c4",
+   "size": 11439
+  },
+  {
+   "path": "js/gestes.js",
+   "sha256": "716165d90da21af54b62564de712a6a75a49e3e6c356ccc9eabd305875240e7c",
+   "size": 35877
+  },
+  {
+   "path": "js/ia.js",
+   "sha256": "e638c229662288b731af91b82b1c1626d95973c329d6097f71ebe31ffffb01b0",
+   "size": 20591
+  },
+  {
+   "path": "js/identify.js",
+   "sha256": "9fc2902f3a39e7ec2eb21577c15d750342b41c36665a78f6a23517e03d3d3d86",
+   "size": 24027
+  },
+  {
+   "path": "js/insectes.js",
+   "sha256": "816fc1bdcbb483383b4841baa1581e2b83fc0927adb80ac275c0c62a668d6957",
+   "size": 27132
+  },
+  {
+   "path": "js/jardin.js",
+   "sha256": "1948ee4ab51cd82f14462f360494f3a51f529e44054afda38d394030370ff2b8",
+   "size": 24439
+  },
+  {
+   "path": "js/labo.js",
+   "sha256": "94397a79fd9f4cda2d840d14446a2d54d10b12de417f3a2e949ad161ee18cbc5",
+   "size": 110112
+  },
+  {
+   "path": "js/learn.js",
+   "sha256": "ec55dfca60104fbe4332db31fea6329b3697e5f5792faa8d693ab8b10e6c9f86",
+   "size": 6131
+  },
+  {
+   "path": "js/legal-config.js",
+   "sha256": "ad6640b0f16aa0d779963520a1c81a2ce0b98c6698e7b9a265653f9e0f5edc8f",
+   "size": 1031
+  },
+  {
+   "path": "js/licence.js",
+   "sha256": "8608f034872f26d629826af73270dc66a025b11f4d27550bd04cdf68e8f089af",
+   "size": 6491
+  },
+  {
+   "path": "js/lire-photo.js",
+   "sha256": "1bbc0e3446444d71b3080c9a2f82b6ec66972b5ec4d81148fec29976fc3f34ab",
+   "size": 6263
+  },
+  {
+   "path": "js/meteo.js",
+   "sha256": "814969f24c97e345316d92e0d943746553cdc470d92b216e2153cf6f65eb02be",
+   "size": 24416
+  },
+  {
+   "path": "js/modele-moteur.js",
+   "sha256": "4bd188964e76b54a08813c0fb84d7c0f0ad3342a2ee389422a3bf4157ad5f553",
+   "size": 5681
+  },
+  {
+   "path": "js/modele-plantes.js",
+   "sha256": "d686ed69597b87f69d3c466485fce5b4c3a4e36b53cc79a3c42af1d43edbb90b",
+   "size": 6692
+  },
+  {
+   "path": "js/modele.js",
+   "sha256": "03d7693916120fbe7b8065c44209ad07e22bdaf3238b292acb39ce17879bac9b",
+   "size": 4570
+  },
+  {
+   "path": "js/musique.js",
+   "sha256": "974155b5ef8b446140ab693a2f585b99c3fc677d3ec8433bbaca548a3a7393a8",
+   "size": 58411
+  },
+  {
+   "path": "js/native.js",
+   "sha256": "fe7720bfe341706cdb23369b204a7b264e777822a3546a3d8c2df6233a92f8e5",
+   "size": 5715
+  },
+  {
+   "path": "js/net.js",
+   "sha256": "952f8675e647e8d3bbcf028914203af5b8906c2cbe3e684687e13a89de15e99f",
+   "size": 10122
+  },
+  {
+   "path": "js/pages.js",
+   "sha256": "ba2c6ad1d0b72e1d5d76fe060f2f538d9bc5a93107ae3b029237818bba7378ee",
+   "size": 27596
+  },
+  {
+   "path": "js/parler.js",
+   "sha256": "2f96bcec93c357754d2141237fbce9b3edb9c3028973b881fd940054c19431a9",
+   "size": 34879
+  },
+  {
+   "path": "js/planning.js",
+   "sha256": "73004e0b71de7a60ff1673f30e260f078cc529b79fc7d097d0c521e156819623",
+   "size": 14651
+  },
+  {
+   "path": "js/plante-web.js",
+   "sha256": "8c8cf3315c089dfb6d44446ca22300adc345f4c4870710fdabcb12bf911548c7",
+   "size": 9904
+  },
+  {
+   "path": "js/plantes-moteur.js",
+   "sha256": "fc8c796d46044f3e93daa53fa3078fd78927809bf1ba5b1e2a89c272d2acf396",
+   "size": 6510
+  },
+  {
+   "path": "js/plantnet-cle.js",
+   "sha256": "ac7de1ff39a812ab49a43121e270f781bade4e6f663bf9f59bfc1cc0d3a6ba25",
+   "size": 7424
+  },
+  {
+   "path": "js/pots.js",
+   "sha256": "a126288e2e6db84143624786c19bcf59341fe1bcdfee967030eba4e3ea5e0167",
+   "size": 13466
+  },
+  {
+   "path": "js/region.js",
+   "sha256": "5c2ff956104c64e01b7e59e13ac2933635d138916d41e048b55322208ca4b5cc",
+   "size": 7456
+  },
+  {
+   "path": "js/search.js",
+   "sha256": "4be6ca6123a678dc9dd7e91096f3a70dbc0646df0868b866f9e2607adebe3b3a",
+   "size": 28691
+  },
+  {
+   "path": "js/signaler.js",
+   "sha256": "38f81f10106872b67d282f4ee9b808cfa19e0333257a74a4cfc131cbe563c9e9",
+   "size": 12963
+  },
+  {
+   "path": "js/silence.js",
+   "sha256": "bbfcc945f29346133cb1778642eaa24be54b262099d89c756ae9ecb0c5b0e2fd",
+   "size": 103707
+  },
+  {
+   "path": "js/toxicite.js",
+   "sha256": "9ccf32dc1416755a6c9b96596dd391d71f92aa25bf904088d9c08c2e16574d1e",
+   "size": 4339
+  },
+  {
+   "path": "js/updater.js",
+   "sha256": "fdf819182a1c267fab5798c34e07cbb23f4bc4097c9f76a41257834a22f88a2b",
+   "size": 16617
+  },
+  {
+   "path": "js/verdict.js",
+   "sha256": "a68911dfb1598bf1580e2f3ed478da0dd196806767b6a5f7416295dc45d153bb",
+   "size": 6207
+  },
+  {
+   "path": "js/voice.js",
+   "sha256": "2ed5f2e498a9ff5d7109f0aeff35ed8d1f3fc6e6d7e36ffcd7104f08627632ef",
+   "size": 6533
+  },
+  {
+   "path": "js/voicewheel.js",
+   "sha256": "dc4a6ec807a75f6579effa061409016fe4f83b119598b1158bd6ef0eee66c96e",
+   "size": 6999
+  },
+  {
+   "path": "vendor/cap-app.js",
+   "sha256": "e86ea6cda4792b7cc4e535a4a7166ed1ec7666f71001226b596c309a2fd31970",
+   "size": 1808
+  },
+  {
+   "path": "vendor/cap-ble.js",
+   "sha256": "53f2052afcbc7ccb6d35dcaee0a5202ec52cc5693c723de627ac581a668b0624",
+   "size": 44544
+  },
+  {
+   "path": "vendor/cap-camera.js",
+   "sha256": "d91dd8a00431595cd02f2821be2743ede48e2055ead500723dc0a52b0f9e7910",
+   "size": 28973
+  },
+  {
+   "path": "vendor/cap-core.js",
+   "sha256": "3333389c8cccd266c26399aaf7fc2a695c110684dd6340aea47935416be86a0c",
+   "size": 8726
+  },
+  {
+   "path": "vendor/cap-filesystem.js",
+   "sha256": "73714b0ea208bb7ae18cb2f95e58f0637ec5c9ba6e270a71fb29473a11432dcb",
+   "size": 30907
+  },
+  {
+   "path": "vendor/cap-network.js",
+   "sha256": "b928886329504e1c7d66cf35055ce94389126fc80262dacbdadb24bf31123ecc",
+   "size": 3105
+  },
+  {
+   "path": "vendor/cap-preferences.js",
+   "sha256": "cc74e113c9d9d038667886b673c1c6753a4b04276e8b410d518350c03c5f3125",
+   "size": 2929
+  },
+  {
+   "path": "vendor/cap-splash.js",
+   "sha256": "0d7641324c594f616f191ea5ecbbc6ce01c4c255abbb72c3672927d159ff7201",
+   "size": 698
+  },
+  {
+   "path": "vendor/cap-statusbar.js",
+   "sha256": "63eecd5fd0aeaa43e0228b197e31d6dbc5eb231398750645ceb05214aa6355bc",
+   "size": 1957
+  },
+  {
+   "path": "vendor/cap-synapse.js",
+   "sha256": "e8fe545e0ac53808ee62911925a683585935be76568405a5885b81947b4f71f8",
+   "size": 1028
+  },
+  {
+   "path": "vendor/cap-tts.js",
+   "sha256": "31eb4d5825efa2a428a43bd0d4d196e4cde4bee383c5a5ae68f2bad40013edc8",
+   "size": 4572
+  }
+ ]
+}
