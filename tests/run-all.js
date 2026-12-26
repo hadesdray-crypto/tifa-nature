@@ -24,6 +24,7 @@ const STEPS = [
   ['(j) reconnaissance précise', './t-precise', null],
   ['(m) intelligence', './t-ia', null],
   ['(n) parler', './t-parler', null],
+  ['(o) catalogue', './t-catalogue', null],
   ['(l) plantes', './t-reco', null],
   ['(k) signalements', './t-signaler', null],
   ['(h) hasard et endurance', './t-stress', null],

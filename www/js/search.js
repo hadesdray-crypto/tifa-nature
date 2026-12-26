@@ -116,7 +116,7 @@
     if (T.SOLEIL[p.soleilIdeal]) h += '<span class="tag">' + T.esc(T.SOLEIL[p.soleilIdeal]) + '</span>';
     if (p.pot && p.pot.possible) h += '<span class="tag ok">En pot possible</span>';
     if (p.difficulte === 'facile') h += '<span class="tag ok">Facile</span>';
-    if (p.toxique && p.toxique.chatChien) h += live ? '<button class="tag bad tagbtn" data-act="toxinfo" data-id="' + T.esc(p.id) + '" aria-label="Toxique : voir les explications">Toxique chats/chiens</button>' : '<span class="tag bad">Toxique chats/chiens</span>';
+    if (p.toxique && p.toxique.chatChien) h += live ? '<button class="tag bad tagbtn" data-act="toxinfo" data-id="' + T.esc(p.id) + '" aria-label="Toxique : voir les explications">' + (p.simple ? (p.toxique.leger ? 'Irritante' : 'Toxique') : 'Toxique chats/chiens') + '</button>' : '<span class="tag bad">' + (p.simple ? (p.toxique.leger ? 'Irritante' : 'Toxique') : 'Toxique chats/chiens') + '</span>';
     if (live && T.assiette && T.assiette.resume && T.assiette.edible && T.assiette.edible(p.id)) h += '<button class="tag ok tagbtn" data-act="edibleinfo" data-id="' + T.esc(p.id) + '" aria-label="Comestible : voir le résumé">Comestible</button>';
     return h + '</div>';
   }
@@ -215,6 +215,7 @@
       '</div>' + (T.searchState.q.trim() ? '<div id="results">' + S.resultsHtml() + '</div>' : '') +
       '<div class="card" id="filtres-c"><label class="lbl" style="margin-top:0">Ou choisir avec des filtres</label><div id="filters">' + S.filtersHtml() + '</div></div>' + (T.searchState.q.trim() ? '' : '<div id="results">' + S.resultsHtml() + '</div>') +
       '<h2>Autres façons de trouver</h2><div class="big-grid">' +
+      '<a class="big tint" href="#/catalogue"><b>Toutes les plantes</b><span>' + T.catalogue.total + ' plantes, de la maison au jardin</span></a>' +
       '<a class="big tint" href="#/photo"><b>Reconnaître une plante</b><span>Avec une photo ou en répondant à quelques questions</span></a>' +
       '<a class="big tint" href="#/maladie"><b>Ma plante est malade</b><span>Photo et symptômes : cause et solution</span></a>' +
       '<a class="big" href="#/maladies"><b>Liste des maladies</b><span>Insectes, champignons, manques</span></a>' +
@@ -249,7 +250,7 @@
   function essentiel(p) {
     var m = T.monthNow(), R = T.region, l = [], qd = [['semis', 'semer'], ['plantation', 'planter'], ['taille', 'tailler'], ['recolte', 'récolter']].filter(function (k) { return (R ? R.monthsFor(p, k[0]) : (p[k[0]] || [])).indexOf(m) >= 0; }).map(function (k) { return k[1]; });
     l.push('<b>Eau :</b> ' + T.esc(p.arrosage.conseil)); if (p.soleilIdeal) l.push('<b>Lumière :</b> ' + T.esc(p.heuresSoleil) + (p.interieur && !p.exterieur ? ', à l\'intérieur' : '') + '.');
-    l.push('<b>Froid :</b> ' + T.esc(p.rusticite)); if (qd.length) l.push('<b>Ce mois-ci :</b> c\'est le moment de ' + qd.join(' et de ') + '.');
+    l.push('<b>Froid :</b> ' + T.esc(p.rusticite)); var sa = T.catalogue.saisons(p); sa = sa && sa[T.catalogue.saison()]; if (sa) l.push('<b>À quoi elle ressemble en ce moment :</b> ' + T.esc(sa) + '.'); if (qd.length) l.push('<b>Ce mois-ci :</b> c\'est le moment de ' + qd.join(' et de ') + '.');
     return '<div class="essentiel"><h3>Que faire avec elle</h3><ul>' + l.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul></div>';
   }
   function nomsHtml(p) { var n = T.catalogue ? T.catalogue.noms(p).slice(1, 13) : []; return n.length ? '<p class="small"><b>Ses autres noms :</b> ' + T.esc(n.join(', ')) + '</p>' : ''; }
@@ -272,9 +273,9 @@
     var p = T.plante(decodeURIComponent(m[1]));
     if (!p) return { title: 'Plante', html: '<div class="notice warn">Cette fiche n\'existe pas. <a href="#/trouver">Retour à la recherche</a></div>' };
     var z = T.pots ? T.pots.zoneFor(p) : null, h = '';
-    h += '<div class="card"><h2>' + T.esc(p.nom) + '</h2><p class="muted"><i>' + T.esc(p.latin) + '</i></p>' + nomsHtml(p) + '<p>' + T.esc(p.description) + '</p>' + tagsFor(p, true) + (p.simple ? '<div class="notice small">Conseils donnés pour ce type de plante : <b>' + T.esc(p.typeNom.toLowerCase()) + '</b>. ' + (p.toxique.chatChien ? '' : 'Sa toxicité n\'est pas vérifiée dans l\'application : par prudence, n\'en mangez pas et éloignez enfants et animaux.') + '</div>' + procheHtml(p) : '') +
+    h += '<div class="card"><h2>' + T.esc(p.nom) + '</h2><p class="muted"><i>' + T.esc(p.latin) + '</i></p>' + nomsHtml(p) + '<p>' + T.esc(p.description) + '</p>' + tagsFor(p, true) + (p.simple && T.catalogue.detail(p) ? (p.toxique.chatChien ? '' : '<div class="notice small">Aucun danger connu, mais ce n\'est pas vérifié : par prudence, n\'en mangez pas et éloignez enfants et animaux.</div>') + procheHtml(p) : p.simple ? '<div class="notice small">Conseils donnés pour ce type de plante : <b>' + T.esc(p.typeNom.toLowerCase()) + '</b>. ' + (p.toxique.chatChien ? '' : 'Sa toxicité n\'est pas vérifiée dans l\'application : par prudence, n\'en mangez pas et éloignez enfants et animaux.') + '</div>' + procheHtml(p) : '') +
       essentiel(p) + '<div class="row">' + T.voice.button(S.speech(p), 'Écouter la fiche') + '<button class="btn primary" data-act="addpot" data-id="' + T.esc(p.id) + '">Ajouter à mes pots</button></div><div class="row" style="margin-top:.5rem"><a class="btn grow" href="#/maladie?plante=' + T.esc(p.id) + '">Elle est malade</a><button class="btn grow" data-act="fdemande" data-id="' + T.esc(p.id) + '">Demander à Feuille</button></div></div>';
-    if (p.toxique && p.toxique.chatChien) h += '<div class="notice bad"><b>Attention : toxique pour les chats et les chiens.</b> ' + T.esc(p.toxique.note || '') + '</div>';
+    if (p.toxique && p.toxique.chatChien) h += '<div class="notice bad"><b>Attention : ' + (p.simple ? (p.toxique.grave ? 'très toxique, elle peut tuer.' : (p.toxique.leger ? 'irritante, ou un peu toxique.' : 'toxique.')) : 'toxique pour les chats et les chiens.') + '</b> ' + T.esc(p.toxique.note || '') + '</div>';
     h += '<div class="card"><h3>Où la placer</h3><dl class="kv"><dt>Lumière</dt><dd>' + T.esc(p.heuresSoleil) + '</dd>' +
       '<dt>Expositions</dt><dd>' + (!(p.soleil || []).length ? 'Non précisé' : '') + (p.soleil || []).map(function (s) { return T.esc(T.SOLEIL[s] || s); }).join(', ') + '</dd>' +
       (z ? '<dt>Meilleure place</dt><dd>' + T.esc(z.nom) + '</dd>' : '') +

@@ -248,7 +248,8 @@
   }
   function ansToxic(p) {
     var t = p.toxique || {}, paras = [];
-    if (t.chatChien) { paras.push('Attention : ' + lc(p.nom) + ' est toxique pour les chats et les chiens.'); if (t.note) paras.push(t.note); paras.push('Placez-la hors de portée des animaux et des jeunes enfants.'); }
+    if (t.chatChien) { paras.push('Attention : ' + lc(p.nom) + (p.simple ? (p.toxique.grave ? ' est très toxique.' : ' peut être toxique ou irritante.') : ' est toxique pour les chats et les chiens.')); if (t.note) paras.push(t.note); paras.push('Placez-la hors de portée des animaux et des jeunes enfants.'); }
+    else if (p.simple && T.catalogue.detail(p)) paras.push('Aucun danger connu pour ' + lc(p.nom) + ', mais la toxicité n\'est pas vérifiée. Par prudence, n\'en mangez pas et gardez-la loin des enfants et des animaux. Si quelqu\'un en a mangé, appelez un centre antipoison ; pour un animal, un vétérinaire.');
     else if (p.simple) paras.push('La toxicité de ' + lc(p.nom) + ' n\'est pas vérifiée dans l\'application. Par prudence, n\'en mangez pas et gardez-la loin des enfants et des animaux. Si quelqu\'un en a mangé, appelez un centre antipoison ; pour un animal, un vétérinaire.');
     else { paras.push(p.nom + ' n\'est pas signalée comme toxique pour les chats et les chiens dans l\'application.'); if (t.note) paras.push(t.note); paras.push('Cela ne veut pas dire qu\'elle est sans risque : en cas de doute, ou si un animal ou un enfant en a mangé, appelez un centre antipoison ou un vétérinaire.'); }
     return { intent: 'toxic', title: 'Toxicité : ' + p.nom, paras: paras, links: [plantLink(p)], plantId: p.id };

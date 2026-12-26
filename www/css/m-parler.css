@@ -6,7 +6,7 @@
 .fpuces { margin: .1rem 0 1rem; }
 .fpuces .chip { white-space: normal; text-align: left; overflow-wrap: anywhere; max-width: 100%; }
 .fpied { display: block; margin: 1.2rem 0 .4rem; padding: .85rem 1rem; border-radius: 1rem; background: var(--soft); color: var(--text); text-decoration: none; text-align: center; }
-.fpied b { color: var(--primary-d); text-decoration: underline; }
+.fpied b { display: block; color: var(--primary-d); text-decoration: underline; }
 .essentiel { margin: .6rem 0; padding: .7rem .9rem; border-radius: 1rem; background: var(--soft); }
 .essentiel h3 { margin: 0 0 .3rem; font-size: 1rem; }
 .essentiel ul { margin: 0; padding-left: 1.1rem; }
@@ -15,3 +15,6 @@
 .tags { align-items: center; }
 #topbar:has(.net-badge.en-ligne) #btn-back:not([hidden]) ~ #title { white-space: normal; flex: 1 1 5rem; }
 @media (max-width: 360px) { #topbar:has(.net-badge.en-ligne) { gap: .3rem; } #topbar:has(.net-badge.en-ligne) #btn-back:not([hidden]) ~ #title { font-size: min(1.05rem, 5.2vw); letter-spacing: 0; } #btn-back.top-btn { padding: 0 .6rem; } }
+.saisons .ici { color: var(--primary-d); font-weight: 600; }
+.lettres .chip { min-width: 3rem; justify-content: center; }
+.kv.saisons { display: block; } .kv.saisons dt { margin: .5rem 0 0; } .kv.saisons dd { margin: 0; }

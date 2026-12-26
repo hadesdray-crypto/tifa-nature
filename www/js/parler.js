@@ -28,6 +28,7 @@
     [/plan (de|du) (la |ma |mon )?(cour|jardin|terrasse|balcon)|dessiner/, '#/jardin', 'Plan de la cour', 'Placez vos pots avec le doigt.'],
     [/calcul|combien de terreau|combien de litre|quantite de terre/, '#/calculs', 'Calculettes', 'Arrosage, terreau, engrais, distances.'],
     [/(ajout|mettre|enregistr|creer)[a-z ]{0,20}(pot|jardin|collection)|\b(ou|voir|vois|trouver|ouvrir|liste)\b[a-z ]{0,14}\b(mes pots|mes plantes|mon jardin)|^(mes pots|mes plantes|mon jardin)$/, '#/dossier', 'Mon jardin', 'Vos plantes et vos pots, avec leurs soins. Le bouton « Ajouter » est en haut.'],
+    [/toutes les plantes|catalogue|liste (de|des) plantes|quelles plantes (tu|vous|il y a)/, '#/catalogue', 'Toutes les plantes', 'De la maison au jardin : choisissez un endroit, puis une lettre.'],
     [/sauvegard|exporter|changer de telephone|perdre mes donnees/, '#/dossier', 'Mon jardin', 'L\'enregistrement et l\'export de votre jardin sont en bas de cette page.'],
     [/sans (internet|connexion|reseau)|hors connexion|pas de reseau|\bwifi\b/, '#/aide', 'Aide', 'Presque tout marche sans internet : les fiches, la reconnaissance par photo, vos pots et mes réponses.'],
     [/mode d emploi|notice|tutoriel|comment (marche|fonctionne|utiliser) (l appli|l application|cette appli|ca)/, '#/aide', 'Aide', 'Chaque partie de l\'application y est expliquée simplement.']

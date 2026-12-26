@@ -77,7 +77,7 @@
     var p = { id: e.id, nom: nom, latin: e.latin, categorie: t[1], description: t[2], soleil: lu ? lum(lu) : [], soleilIdeal: lu, heuresSoleil: lu === t[3] ? (t[4] || 'Non précisé dans l\'application') : '3 à 4 heures, soleil doux', arrosage: { frequence: t[5], conseil: t[6] }, sol: t[7],
       pot: { possible: t[8], volumeLitres: 0, conseil: t[9] }, semis: [], plantation: [], floraison: [], recolte: [], taille: [], rusticite: t[10], hivernage: t[11], amies: [], ennemies: [], conseils: t[12], problemes: pr, synonymes: e.noms.slice(1),
       toxique: { chatChien: e.toxique, note: e.toxique ? 'N\'en mangez aucune partie et gardez-la hors de portée des enfants et des animaux.' : '' }, difficulte: '', interieur: t[14], exterieur: t[15], simple: true, typeNom: t[0], type: e.type, web: web || null };
-    return (objets[e.id] = p);
+    return (objets[e.id] = C.completer ? C.completer(p) : p);
   }
   C.plante = function (e) { return C.fiche(e.latin) || construire(e); };
   /* Plante trouvée sur internet : gardée sur le téléphone pour être relue sans connexion */

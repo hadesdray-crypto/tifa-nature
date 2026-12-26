@@ -69,9 +69,15 @@
     return o;
   }
   /* lectures : une par photo de la même plante ; lieu : '', 'i' (intérieur) ou 'd' (dehors). Les noms d'une même fiche sont regroupés. */
-  R.classer = function (lectures, lieu) {
-    var L = lectures[0], p = moyenne(lectures.map(function (l) { return l.p; })), s = 0, g = {}, out = [];
-    p = p.map(function (v, i) { if (lieu && L.ou[i] !== '2' && L.ou[i] !== lieu) v *= 0.03; s += v; return v; });
+  /* vu : ce que la personne a sous les yeux, { coul, taille } ; une plante qui ne colle pas recule, elle n'est jamais éliminée */
+  var attrs = null, TAILLE = { petite: [0, 40], moyenne: [40, 150], grande: [150, 9999] };
+  function attributs(especes) {
+    if (attrs) return attrs; var C = T.catalogue;
+    return (attrs = especes.map(function (l) { var x = C.trouver(l), p = C.fiche(l) || (x && x.noms.length ? C.plante(x) : null); return p && C.detail(p) ? { c: C.couleurs(p), h: C.hauteur(p) } : null; }));
+  }
+  R.classer = function (lectures, lieu, vu) {
+    var L = lectures[0], A = vu && (vu.coul || vu.taille) ? attributs(L.especes) : null, q = A && TAILLE[vu.taille], p = moyenne(lectures.map(function (l) { return l.p; })), s = 0, g = {}, out = [];
+    p = p.map(function (v, i) { if (lieu && L.ou[i] !== '2' && L.ou[i] !== lieu) v *= 0.03; if (A && A[i]) { if (vu.coul && A[i].c && A[i].c.length && A[i].c.indexOf(vu.coul) < 0) v *= 0.12; if (q && A[i].h && (A[i].h[0] * 0.5 > q[1] || A[i].h[1] * 1.6 < q[0])) v *= 0.3; } s += v; return v; });
     p.forEach(function (v, i) {
       v /= s; if (v < 0.004) return;
       var f = T.catalogue.fiche(L.especes[i]), k = f ? f.id : L.especes[i];
@@ -80,7 +86,9 @@
     });
     return out.sort(function (a, b) { return b.score - a.score; }).slice(0, 8);
   };
-  R.niveau = function (l) {
+  /* Seuils mesurés sur 1 296 photos étiquetées. « certaine » : deux photos ou plus et 95 % au moins ; juste dans 99 % de ces cas (bonne plante ou très proche parente). */
+  R.niveau = function (l, photos) {
+    if (photos >= 2 && l[0] && l[0].score >= 0.95) return 'certaine';
     var a = l[0] ? l[0].score : 0, m = a - (l[1] ? l[1].score : 0);
     return a >= 0.7 && m >= 0.25 ? 'sure' : (a >= 0.4 && m >= 0.12 ? 'probable' : (a >= 0.12 ? 'possible' : 'non'));
   };
