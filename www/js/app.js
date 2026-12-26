@@ -91,7 +91,7 @@
     }
     m = T.modal({
       title: 'Bienvenue dans Tifa Nature',
-      html: '<p>Votre compagnon de jardinage pour la maison et la petite cour.</p><ul><li>Reconnaître une plante avec une photo</li><li>Comprendre pourquoi elle est malade, et que faire</li><li>Des conseils simples, mois par mois</li></ul><p class="small muted">Tout marche sans internet, sauf l\'analyse de photo et les mises à jour. L\'appareil photo ou le micro ne sont demandés qu\'au moment où vous en avez besoin, une seule fois.</p><p class="small muted">Feuille, votre compagne, peut vous faire une petite visite de 3 étapes. C\'est facultatif.</p>',
+      html: '<p>Votre compagnon de jardinage pour la maison et la petite cour.</p><ul><li>Reconnaître une plante avec une photo</li><li>Comprendre pourquoi elle est malade, et que faire</li><li>Des conseils simples, mois par mois</li></ul><p class="small muted">Presque tout marche sans internet. L\'appareil photo ou le micro ne sont demandés qu\'au moment où vous en avez besoin, une seule fois.</p><p class="small muted">Feuille, votre compagne, peut vous faire une petite visite de 3 étapes. C\'est facultatif.</p>',
       dismissable: false,
       buttons: [
         { label: 'Commencer', primary: true, close: false, onClick: function () { finish(false); return false; } },

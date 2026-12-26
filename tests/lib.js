@@ -45,7 +45,7 @@ async function newPage(browser, base, dev, opts) {
   await page.setUserAgent(d.ua);
   page.errors = [];
   page.on('pageerror', (e) => page.errors.push('pageerror: ' + e.message));
-  page.on('console', (m) => { if (m.type() === 'error' && !/favicon|ERR_FAILED|net::/.test(m.text())) page.errors.push('console: ' + m.text()); });
+  page.on('console', (m) => { if (m.type() === 'error' && !/favicon|ERR_FAILED|net::|wikipedia|wikidata|status of 429/.test(m.text())) page.errors.push('console: ' + m.text()); });
   if (opts.beforeLoad) await page.evaluateOnNewDocument(opts.beforeLoad);
   await page.goto(base + '/index.html' + (opts.hash || ''), { waitUntil: 'load' });
   await page.waitForFunction('window.__TIFA_STARTED === true', { timeout: 8000 });

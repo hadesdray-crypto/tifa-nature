@@ -1,12 +1,28 @@
 /* Tifa Nature - recherche de plantes (accents, fautes de frappe, mots courts), écran « Trouver » et fiche d'une plante. */
 (function () {
   'use strict';
-  var T = window.T, S = T.search = {}, idx = null;
+  var T = window.T, S = T.search = {}, idx = null, idxCat = null;
   T.searchState = { q: '', f: { soleil: '', pot: false, interieur: false, facile: false, cat: '' } };
 
+  /* Son du mot : retrouve une plante écrite comme on l'entend (ortensia, filodendron, crisantème…) */
+  function son(m) {
+    return m.replace(/ph/g, 'f').replace(/(ch)(?=[rl])/g, 'k').replace(/y/g, 'i').replace(/eau|au/g, 'o').replace(/qu|q|c(?=[aoulrtk]|$)/g, 'k').replace(/ck/g, 'k').replace(/c(?=[ei])/g, 's').replace(/z/g, 's').replace(/ge(?=[ao])/g, 'j').replace(/g(?=[ei])/g, 'j')
+      .replace(/ain|ein|aim|im(?=[bp])|yn|ym/g, 'in').replace(/en(?=[^aeiou]|$)|em(?=[bp])|am(?=[bp])/g, 'an').replace(/ai|ei/g, 'e').replace(/th/g, 't').replace(/(^|[^cs])h/g, '$1').replace(/(.)\1+/g, '$1').replace(/(es|e|s|t|x|d)$/, '');
+  }
+  S.son = son;
+  function entree(p, noms) {
+    var syn = noms.map(T.norm).filter(function (x, i, l) { return x && l.indexOf(x) === i; }), e = { p: p, nom: T.norm(p.nom), nomT: T.norm(p.nom).split(' '), syn: syn, lat: T.norm(p.latin), cat: T.norm(T.CAT[p.categorie] || '') };
+    e.sons = e.nomT.concat(syn.join(' ').split(' ')).filter(function (m) { return m.length > 3; }).map(son);
+    return e;
+  }
   function build() {
-    idx = T.D.plantes.map(function (p) {
-      return { p: p, nom: T.norm(p.nom), nomT: T.norm(p.nom).split(' '), syn: (p.synonymes || []).map(T.norm), lat: T.norm(p.latin), cat: T.norm(T.CAT[p.categorie] || '') };
+    var C = T.catalogue;
+    idx = T.D.plantes.map(function (p) { return entree(p, (p.synonymes || []).concat(C ? C.noms(p).slice(1) : [])); });
+    idxCat = [];
+    if (C) C.liste.forEach(function (c) {
+      var f = C.fiche(c.latin), e;
+      if (f) { e = idx[T.D.plantes.indexOf(f)]; c.noms.concat([c.latin]).forEach(function (n) { n = T.norm(n); if (e.syn.indexOf(n) < 0) e.syn.push(n); }); return; }
+      e = entree({ id: c.id, nom: c.noms[0] || c.latin, latin: c.latin }, c.noms.slice(1)); e.c = c; idxCat.push(e);
     });
   }
   function startsTok(tokens, q) { for (var i = 0; i < tokens.length; i++) if (tokens[i].indexOf(q) === 0) return true; return false; }
@@ -25,6 +41,7 @@
     if (best < 4 && q.length >= 4) {                       /* fautes de frappe : 1 ou 2 lettres de différence */
       var max = q.length >= 7 ? 2 : 1, pool = e.nomT.concat(e.syn.join(' ').split(' '));
       for (i = 0; i < pool.length; i++) { if (pool[i].length >= 4 && T.lev(q, pool[i], max) <= max) { best = Math.max(best, 4); break; } }
+      if (best < 5 && q.length >= 5) { var sq = son(q); if (sq.length >= 4 && e.sons.indexOf(sq) >= 0) best = e.nomT.some(function (m) { return son(m) === sq; }) ? 5 : Math.max(best, 4); }
     }
     return best;
   }
@@ -36,20 +53,49 @@
     if (f.cat && p.categorie !== f.cat) return false;
     return true;
   }
-  S.plants = function (query, f) {
-    if (!idx) build();
-    f = f || {};
-    var q = T.norm(String(query || '').slice(0, 80)), toks = q ? q.split(' ').slice(0, 8) : [], out = [];
-    idx.forEach(function (e) {
-      if (!passFilters(e.p, f)) return;
+  var VIDES = ' le la les l un une des de du d et a au aux en ma mon mes ta ton sa son ';
+  function chercher(index, q, f) {
+    var toks = q ? q.split(' ').slice(0, 8) : [], out = [], pleins = toks.filter(function (t) { return VIDES.indexOf(' ' + t + ' ') < 0; });
+    if (pleins.length) toks = pleins;
+    if (toks.length > 1) { pleins = toks.filter(function (t) { return !/^(plante|plantes|fleur|fleurs|arbre)$/.test(t); }); if (pleins.length) toks = pleins; }
+    index.forEach(function (e) {
+      if (e.c) { if ((f.soleil || f.pot || f.interieur || f.facile || f.cat) && !passFilters(T.plante(e.c.id), f)) return; } else if (!passFilters(e.p, f)) return;
       if (!toks.length) { out.push({ p: e.p, score: 0 }); return; }
       var total = 0, hit = 0;
       toks.forEach(function (t) { var s = scoreTok(e, t); if (s > 0) { total += s; hit += 1; } });
       var need = toks.length <= 2 ? toks.length : Math.ceil(toks.length * 0.6);
-      if (hit >= need && hit > 0) out.push({ p: e.p, score: total });
+      if (hit < need || !hit) return;
+      /* le nom exact, écrit en entier, passe toujours en premier */
+      var exact = e.nom === q || e.lat === q || e.syn.indexOf(q) >= 0;
+      out.push({ p: e.p, score: total + (e.nom === q ? 34 : (exact ? 30 : 0)), exact: exact, c: e.c });
     });
     out.sort(function (a, b) { return b.score - a.score || a.p.nom.localeCompare(b.p.nom, 'fr'); });
     return out;
+  }
+  S.plants = function (query, f) {
+    if (!idx) build();
+    return chercher(idx, T.norm(String(query || '').slice(0, 80)), f || {});
+  };
+  /* Fiches complètes + catalogue des noms */
+  S.toutes = function (query, f) {
+    var q = T.norm(String(query || '').slice(0, 80)), l = S.plants(query, f); if (!q) return l;
+    l = l.concat(chercher(idxCat, q, f || {}).map(function (r) { return { p: T.plante(r.c.id), score: r.score, exact: r.exact }; }));
+    l.sort(function (a, b) { return b.score - a.score || (a.p.simple ? 1 : 0) - (b.p.simple ? 1 : 0) || a.p.nom.localeCompare(b.p.nom, 'fr'); });
+    /* nom trouvé exactement : les ressemblances lointaines sont écartées */
+    if (l.length && l[0].exact) l = l.filter(function (r) { return r.exact || r.score >= 8; });
+    return l;
+  };
+  /* Noms les plus proches quand rien ne correspond */
+  S.proches = function (query) {
+    if (!idx) build();
+    var q = T.norm(String(query || '').slice(0, 40)), l = []; if (q.length < 3) return l;
+    var sq = son(q.replace(/ /g, ''));
+    idx.concat(idxCat).forEach(function (e) {
+      if (e.c && !e.c.noms.length) return;
+      var m = 9; [e.nom].concat(e.syn).forEach(function (n) { var d = Math.min(T.lev(q, n, 5), T.lev(sq, son(n.replace(/ /g, '')), 4)); if (d < m) m = d; });
+      if (m <= Math.max(2, Math.floor(q.length / 3))) l.push({ p: e.c ? T.plante(e.c.id) : e.p, d: m });
+    });
+    return l.sort(function (a, b) { return a.d - b.d; }).slice(0, 5).map(function (x) { return x.p; });
   };
   function textSearch(list, query, fields, limit) {
     var toks = T.norm(String(query || '').slice(0, 80)).split(' ').filter(Boolean).slice(0, 6), res = [];
@@ -67,7 +113,7 @@
   function tagsFor(p, live) {
     var h = '<div class="tags">';
     h += '<span class="tag">' + T.esc(T.CAT[p.categorie] || p.categorie) + '</span>';
-    h += '<span class="tag">' + T.esc(T.SOLEIL[p.soleilIdeal] || '') + '</span>';
+    if (T.SOLEIL[p.soleilIdeal]) h += '<span class="tag">' + T.esc(T.SOLEIL[p.soleilIdeal]) + '</span>';
     if (p.pot && p.pot.possible) h += '<span class="tag ok">En pot possible</span>';
     if (p.difficulte === 'facile') h += '<span class="tag ok">Facile</span>';
     if (p.toxique && p.toxique.chatChien) h += live ? '<button class="tag bad tagbtn" data-act="toxinfo" data-id="' + T.esc(p.id) + '" aria-label="Toxique : voir les explications">Toxique chats/chiens</button>' : '<span class="tag bad">Toxique chats/chiens</span>';
@@ -75,23 +121,65 @@
     return h + '</div>';
   }
   S.item = function (p) {
-    return '<a class="item" href="#/plante/' + T.esc(p.id) + '"><b>' + T.esc(p.nom) + '</b><i>' + T.esc(p.latin) + '</i>' + tagsFor(p) + '</a>';
+    var au = T.catalogue ? T.catalogue.noms(p).slice(1, 5).join(', ') : '';
+    return '<a class="item" href="#/plante/' + T.esc(p.id) + '"><b>' + T.esc(p.nom) + '</b><i>' + T.esc(p.latin) + '</i>' + (au ? '<span class="item-au">Aussi appelée : ' + T.esc(au) + '</span>' : '') + tagsFor(p) + '</a>';
   };
+  /* ---------- Recherche sur internet, lancée toute seule quand le nom n'est pas trouvé ---------- */
+  var WEB = S.web = { q: '', etat: '', liste: [], minuteur: 0 };
+  function etapesNom(q, res) {
+    var a = res.length ? { s: 'fait', d: res[0].exact ? 'Nom trouvé : ' + res[0].p.nom + '.' : res.length + ' plante' + (res.length > 1 ? 's' : '') + ' au nom proche.' } : { s: 'rien', d: 'Ce nom n\'est pas dans l\'application.' }, b;
+    a.t = 'Recherche dans l\'application';
+    if (!T.web || !T.web.ok()) b = { s: 'non', d: T.net && T.net.choisi() ? 'Vous avez choisi le mode hors connexion.' : 'Pas de connexion internet.' };
+    else if (WEB.q !== q) b = { s: 'attente', d: res.length && res[0].exact ? 'Pas nécessaire : la plante est déjà trouvée.' : 'La recherche va démarrer.' };
+    else if (WEB.etat === 'cours') b = { s: 'cours', d: 'Je cherche « ' + q.slice(0, 40) + ' » sur Wikipédia…' };
+    else if (WEB.etat === 'erreur') b = { s: 'non', d: 'Internet n\'a pas répondu.' };
+    else b = WEB.liste.length ? { s: 'fait', d: WEB.liste.length + ' plante' + (WEB.liste.length > 1 ? 's' : '') + ' trouvée' + (WEB.liste.length > 1 ? 's' : '') + ' sur Wikipédia.' } : { s: 'rien', d: 'Aucune plante de ce nom sur Wikipédia.' };
+    b.t = 'Recherche sur internet';
+    return T.etapes([a, b]);
+  }
+  function webHtml(q) {
+    if (!T.web || !T.web.ok()) return '';
+    if (WEB.q !== q || WEB.etat === 'erreur') return '<button class="btn block" data-act="webgo">' + (WEB.q === q ? 'Réessayer sur internet' : 'Chercher aussi sur internet') + '</button>';
+    if (WEB.etat === 'cours') return '';
+    if (!WEB.liste.length) return '<div class="notice">Rien trouvé sur internet non plus. Vérifiez l\'écriture du nom, ou prenez la plante en photo.</div><a class="btn primary block" href="#/photo">Reconnaître avec une photo</a>';
+    return '<h3>Trouvées sur internet</h3>' + WEB.liste.map(function (w, i) {
+      return '<button class="item web-item" data-act="webouvre" data-i="' + i + '">' + (w.image ? '<img alt="" loading="lazy" src="' + T.esc(w.image) + '">' : '') + '<span><b>' + T.esc(w.noms[0] || w.latin) + '</b><i>' + T.esc(w.latin) + '</i>' + (w.noms.length > 1 ? '<span class="item-au">Aussi appelée : ' + T.esc(w.noms.slice(1, 5).join(', ')) + '</span>' : '') + '</span></button>';
+    }).join('');
+  }
+  function majWeb() {
+    var q = T.searchState.q.trim(), a = document.getElementById('web-et'), b = document.getElementById('web-res'); if (!a || !b || !q) return;
+    a.innerHTML = etapesNom(q, S.toutes(q, T.searchState.f)); b.innerHTML = webHtml(q);
+  }
+  S.lancerWeb = function () {
+    var q = T.searchState.q.trim(); if (!q || !T.web || !T.web.ok()) return;
+    WEB.q = q; WEB.etat = 'cours'; WEB.liste = []; majWeb();
+    T.web.chercher(q).then(function (l) { if (WEB.q === q) { WEB.liste = l; WEB.etat = 'fini'; majWeb(); } }, function () { if (WEB.q === q) { WEB.etat = 'erreur'; majWeb(); } });
+  };
+  S.auto = function () {
+    clearTimeout(WEB.minuteur);
+    var q = T.searchState.q.trim(); if (q.length < 3 || WEB.q === q || !T.web || !T.web.ok()) return;
+    WEB.minuteur = setTimeout(function () { var r = S.toutes(q, T.searchState.f); if (T.searchState.q.trim() === q && !(r.length && r[0].exact)) S.lancerWeb(); }, 900);
+  };
+  T.act.webgo = function () { S.lancerWeb(); };
+  T.act.webouvre = function (el) { var w = WEB.liste[parseInt(el.getAttribute('data-i'), 10)]; if (!w) return; var p = T.catalogue.depuisWeb(w); if (p) location.hash = '#/plante/' + p.id; };
   S.resultsHtml = function () {
     var st = T.searchState, q = st.q.trim(), any = q || st.f.soleil || st.f.pot || st.f.interieur || st.f.facile || st.f.cat;
     var h = '';
     if (!any) {
-      return '<p class="muted">Tapez un nom, ou touchez un filtre. ' + T.D.plantes.length + ' plantes sont dans l\'application.</p>';
+      return '<p class="muted">Tapez un nom, même avec une faute, ou touchez un filtre. L\'application connaît ' + (T.catalogue ? T.catalogue.total : T.D.plantes.length) + ' plantes par leurs noms, dont ' + T.D.plantes.length + ' avec une fiche détaillée. Les autres sont cherchées sur internet.</p>';
     }
-    var res = S.plants(q, st.f);
+    var res = q ? S.toutes(q, st.f) : S.plants(q, st.f), sur = res.length > 0 && !!res[0].exact;
+    if (q) h += '<div id="web-et">' + etapesNom(q, res) + '</div>';
     if (res.length) {
-      h += '<p class="muted small">' + res.length + ' plante' + (res.length > 1 ? 's' : '') + ' trouvée' + (res.length > 1 ? 's' : '') + '</p>';
-      h += res.slice(0, 60).map(function (r) { return S.item(r.p); }).join('');
-      if (res.length > 60) h += '<p class="muted small">Affinez votre recherche pour voir les autres plantes.</p>';
+      h += '<p class="muted small">' + (sur ? 'Nom trouvé. ' : '') + res.length + ' plante' + (res.length > 1 ? 's' : '') + ' trouvée' + (res.length > 1 ? 's' : '') + ' dans l\'application</p>';
+      h += res.slice(0, q ? 12 : 60).map(function (r) { return S.item(r.p); }).join('');
+      if (res.length > (q ? 12 : 60)) h += '<p class="muted small">Affinez votre recherche pour voir les autres plantes.</p>';
     } else {
-      h += '<div class="notice">Aucune plante trouvée' + (q ? ' pour « ' + T.esc(q.slice(0, 40)) + ' »' : '') + '. Essayez un autre mot (par exemple « rose » ou « basilic ») ou retirez un filtre.</div>';
-      h += '<div class="chips">' + T.D.plantes.slice(0, 8).map(function (p) { return '<button class="chip" data-act="searchfor" data-q="' + T.esc(p.nom) + '">' + T.esc(p.nom) + '</button>'; }).join('') + '</div>';
+      var pr = q ? S.proches(q) : [];
+      h += '<div class="notice">Aucune plante trouvée' + (q ? ' dans l\'application pour « ' + T.esc(q.slice(0, 40)) + ' »' : '') + '.' + (q ? '' : ' Retirez un filtre.') + '</div>';
+      if (pr.length) h += '<h3>Vouliez-vous dire</h3>' + pr.map(S.item).join('');
     }
+    if (q) h += '<div id="web-res">' + webHtml(q) + '</div>';
     if (q) {
       var ml = S.maladies(q), cl = S.conseils(q);
       if (ml.length) h += '<h3>Maladies et problèmes</h3>' + ml.map(function (m) { return '<a class="item" href="#/maladie/' + T.esc(m.id) + '"><b>' + T.esc(m.nom) + '</b><i>' + T.esc(m.resume) + '</i></a>'; }).join('');
@@ -119,17 +207,17 @@
   T.route(/^\/trouver$/, 'trouver', function () {
     var h = '<div class="card"><label class="lbl" for="q" style="margin-top:0">Chercher une plante</label>' +
       '<input id="q" class="field" type="search" inputmode="search" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="80" placeholder="Nom, fleur, légume…" value="' + T.esc(T.searchState.q) + '" data-input="search">' +
-      '<div id="filters">' + S.filtersHtml() + '</div></div>' +
-      '<div id="results">' + S.resultsHtml() + '</div>' +
+      '</div>' + (T.searchState.q.trim() ? '<div id="results">' + S.resultsHtml() + '</div>' : '') +
+      '<div class="card" id="filtres-c"><label class="lbl" style="margin-top:0">Ou choisir avec des filtres</label><div id="filters">' + S.filtersHtml() + '</div></div>' + (T.searchState.q.trim() ? '' : '<div id="results">' + S.resultsHtml() + '</div>') +
       '<h2>Autres façons de trouver</h2><div class="big-grid">' +
       '<a class="big tint" href="#/photo"><b>Reconnaître une plante</b><span>Avec une photo ou en répondant à quelques questions</span></a>' +
       '<a class="big tint" href="#/maladie"><b>Ma plante est malade</b><span>Photo et symptômes : cause et solution</span></a>' +
       '<a class="big" href="#/maladies"><b>Liste des maladies</b><span>Insectes, champignons, manques</span></a>' +
       '<a class="big" href="#/pots"><b>Où placer ma plante ?</b><span>Soleil ou ombre dans la cour</span></a></div>';
-    return { title: 'Trouver', html: h };
+    return { title: 'Trouver', html: h, after: S.auto };
   }, true);
   T.input.search = function (el) {
-    T.searchState.q = el.value; var r = document.getElementById('results'); if (r) r.innerHTML = S.resultsHtml();
+    T.searchState.q = el.value; var r = document.getElementById('results'); if (r) { r.innerHTML = S.resultsHtml(); var c = document.getElementById('filtres-c'); if (c && c.parentNode) { if (el.value.trim()) c.parentNode.insertBefore(r, c); else c.parentNode.insertBefore(r, c.nextSibling); } } S.auto();
   };
   T.act.filter = function (el) {
     var f = T.searchState.f, k = el.getAttribute('data-key'), v = el.getAttribute('data-val');
@@ -152,18 +240,34 @@
     return p.nom + '. ' + p.description + ' Lumière : ' + p.heuresSoleil + '. ' + (z ? 'Meilleure place : ' + z.nom + '. ' : '') + 'Arrosage : ' + p.arrosage.conseil + ' Conseils : ' + T.plain(p.conseils);
   };
   T.fichePlus = T.fichePlus || [];
+  function nomsHtml(p) { var n = T.catalogue ? T.catalogue.noms(p).slice(1, 13) : []; return n.length ? '<p class="small"><b>Ses autres noms :</b> ' + T.esc(n.join(', ')) + '</p>' : ''; }
+  function procheHtml(p) { var f = T.catalogue.proche(p.latin); return f ? '<a class="btn block" style="margin:.5rem 0" href="#/plante/' + T.esc(f.id) + '">Fiche détaillée d\'une plante cousine : ' + T.esc(f.nom) + '</a>' : ''; }
+  /* Tout ce qui peut lui arriver, rangé par famille : maladies, insectes, carences, eau et lumière */
+  var FAM = [['Maladies', /^(champignon|bacterie_virus)$/], ['Insectes et ravageurs', /^insecte$/], ['Carences : ce qui lui manque', /^carence$/], ['Eau, lumière, terre et culture', /./]];
+  function soucis(p) {
+    var g = {}, l = (p.problemes || []).map(T.maladie).filter(Boolean), h = '';
+    var car = T.D.maladies.filter(function (d) { return d.type === 'carence' && l.indexOf(d) < 0; }), sauvage = p.simple && /^[OS]?$/.test(p.type || '');
+    l.forEach(function (d) { for (var i = 0; i < FAM.length; i++) if (FAM[i][1].test(d.type)) { (g[i] = g[i] || []).push(d); break; } });
+    FAM.forEach(function (f, i) {
+      var x = g[i] || [];
+      if (x.length) h += '<h4 class="fam">' + f[0] + '</h4>' + x.map(lien).join('');
+      if (i === 2 && car.length && !sauvage) h += (x.length ? '' : '<h4 class="fam">' + f[0] + '</h4>') + '<p class="small muted">Possibles chez toutes les plantes : comparez avec les feuilles.</p><div class="chips">' + car.map(function (d) { return '<a class="chip" href="#/maladie/' + T.esc(d.id) + '">' + T.esc(d.nom) + '</a>'; }).join('') + '</div>';
+    });
+    return h;
+  }
+  function lien(d) { return '<a class="item" href="#/maladie/' + T.esc(d.id) + '"><b>' + T.esc(d.nom) + '</b><i>' + T.esc(d.resume) + '</i></a>'; }
   T.route(/^\/plante\/([^/]+)$/, 'trouver', function (m) {
     var p = T.plante(decodeURIComponent(m[1]));
     if (!p) return { title: 'Plante', html: '<div class="notice warn">Cette fiche n\'existe pas. <a href="#/trouver">Retour à la recherche</a></div>' };
     var z = T.pots ? T.pots.zoneFor(p) : null, h = '';
-    h += '<div class="card"><h2>' + T.esc(p.nom) + '</h2><p class="muted"><i>' + T.esc(p.latin) + '</i></p><p>' + T.esc(p.description) + '</p>' + tagsFor(p, true) +
+    h += '<div class="card"><h2>' + T.esc(p.nom) + '</h2><p class="muted"><i>' + T.esc(p.latin) + '</i></p>' + nomsHtml(p) + '<p>' + T.esc(p.description) + '</p>' + tagsFor(p, true) + (p.simple ? '<div class="notice small">Conseils donnés pour ce type de plante : <b>' + T.esc(p.typeNom.toLowerCase()) + '</b>. ' + (p.toxique.chatChien ? '' : 'Sa toxicité n\'est pas vérifiée dans l\'application : par prudence, n\'en mangez pas et éloignez enfants et animaux.') + '</div>' + procheHtml(p) : '') +
       '<div class="row">' + T.voice.button(S.speech(p), 'Écouter la fiche') + '<button class="btn primary" data-act="addpot" data-id="' + T.esc(p.id) + '">Ajouter à mes pots</button></div></div>';
     if (p.toxique && p.toxique.chatChien) h += '<div class="notice bad"><b>Attention : toxique pour les chats et les chiens.</b> ' + T.esc(p.toxique.note || '') + '</div>';
     h += '<div class="card"><h3>Où la placer</h3><dl class="kv"><dt>Lumière</dt><dd>' + T.esc(p.heuresSoleil) + '</dd>' +
-      '<dt>Expositions</dt><dd>' + (p.soleil || []).map(function (s) { return T.esc(T.SOLEIL[s] || s); }).join(', ') + '</dd>' +
+      '<dt>Expositions</dt><dd>' + (!(p.soleil || []).length ? 'Non précisé' : '') + (p.soleil || []).map(function (s) { return T.esc(T.SOLEIL[s] || s); }).join(', ') + '</dd>' +
       (z ? '<dt>Meilleure place</dt><dd>' + T.esc(z.nom) + '</dd>' : '') +
-      '<dt>En pot</dt><dd>' + (p.pot && p.pot.possible ? 'Oui, pot d\'environ ' + T.esc(p.pot.volumeLitres) + ' litres. ' + T.esc(p.pot.conseil) : 'Mieux vaut la pleine terre. ' + T.esc((p.pot && p.pot.conseil) || '')) + '</dd>' +
-      '<dt>Dedans / dehors</dt><dd>' + (p.interieur ? 'Intérieur' : '') + (p.interieur && p.exterieur ? ' et ' : '') + (p.exterieur ? 'extérieur' : '') + '</dd></dl></div>';
+      '<dt>En pot</dt><dd>' + (p.pot && p.pot.possible ? (p.pot.volumeLitres ? 'Oui, pot d\'environ ' + T.esc(p.pot.volumeLitres) + ' litres. ' : 'Oui. ') + T.esc(p.pot.conseil) : 'Mieux vaut la pleine terre. ' + T.esc((p.pot && p.pot.conseil) || '')) + '</dd>' +
+      '<dt>Dedans / dehors</dt><dd>' + (p.interieur ? 'Intérieur' : '') + (p.interieur && p.exterieur ? ' et ' : '') + (p.exterieur ? 'extérieur' : '') + (p.interieur || p.exterieur ? '' : 'Non précisé') + '</dd></dl></div>';
     h += '<div class="card"><h3>Arrosage et terre</h3><div class="tags"><span class="tag">' + T.esc(T.ARROS[p.arrosage.frequence] || '') + '</span></div><p>' + T.esc(p.arrosage.conseil) + '</p><p><b>Terre :</b> ' + T.esc(p.sol) + '</p></div>';
     var cal = calRow('Semis', p.semis) + calRow('Plantation', p.plantation) + calRow('Floraison', p.floraison) + calRow('Récolte', p.recolte) + calRow('Taille', p.taille);
     if (cal) h += '<div class="card"><h3>Calendrier</h3>' + cal + '</div>';
@@ -177,8 +281,8 @@
       h += '</div>';
     }
     var pb = (p.problemes || []).map(T.maladie).filter(Boolean);
-    if (pb.length) h += '<div class="card"><h3>Problèmes fréquents</h3>' + pb.map(function (d) { return '<a class="item" href="#/maladie/' + T.esc(d.id) + '"><b>' + T.esc(d.nom) + '</b><i>' + T.esc(d.resume) + '</i></a>'; }).join('') + '<a class="btn block" href="#/maladie?plante=' + T.esc(p.id) + '">Ma plante est malade : diagnostic</a></div>';
-    return { title: p.nom, html: h, after: function () { foldCards(p.id); } };
+    if (pb.length) h += '<div class="card"><h3>Maladies, insectes et carences</h3>' + soucis(p) + '<a class="btn primary block" href="#/maladie?plante=' + T.esc(p.id) + '">Elle est malade : trouver la cause</a></div>';
+    return { title: p.nom, html: h, after: function () { foldCards(p.id); if (T.web) T.web.remplirFiche(p); } };
   });
 
   /* Fiche allégée : seules l'identité et « Où la placer » sont ouvertes ; les autres cartes se déplient au toucher. */

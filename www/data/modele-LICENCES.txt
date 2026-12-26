@@ -16,3 +16,9 @@ Photos d'apprentissage (les photos elles-mêmes ne sont pas dans l'application) 
 Texte des licences : https://www.apache.org/licenses/LICENSE-2.0
 https://creativecommons.org/licenses/by-sa/3.0/  https://creativecommons.org/licenses/by/4.0/
 https://opensource.org/license/mit
+
+
+Modèle de reconnaissance des plantes (data/modele-plantes.js)
+Iris 9 - brunopaiva15 - licence CC BY 4.0 - https://huggingface.co/brunopaiva15/iris
+Modifications : poids réduits à 12 bits, calcul réécrit en JavaScript.
+https://creativecommons.org/licenses/by/4.0/

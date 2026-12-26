@@ -82,7 +82,7 @@
   T.input.placer = function (el) {
     var r = document.getElementById('placer-res'); if (!r) return;
     var q = el.value.trim(); if (!q) { r.innerHTML = ''; return; }
-    var res = T.search.plants(q, {}).slice(0, 6);
+    var res = T.search.toutes(q, {}).slice(0, 6);
     r.innerHTML = res.length ? res.map(function (x) { return '<button class="item" data-act="placerinfo" data-id="' + T.esc(x.p.id) + '"><b>' + T.esc(x.p.nom) + '</b><i>' + T.esc(x.p.latin) + '</i></button>'; }).join('') : '<p class="muted small">Aucune plante trouvée. Essayez un autre mot.</p>';
   };
   T.act.placerinfo = function (el) {
@@ -116,7 +116,7 @@
   T.input.potsearch = function (el) {
     var r = document.getElementById('pot-res'); if (!r) return;
     var q = el.value.trim(); if (!q) { r.innerHTML = ''; return; }
-    var res = T.search.plants(q, {}).slice(0, 5);
+    var res = T.search.toutes(q, {}).slice(0, 5);
     r.innerHTML = res.map(function (x) { return '<button class="item" data-act="potpick" data-id="' + T.esc(x.p.id) + '"><b>' + T.esc(x.p.nom) + '</b><i>' + T.esc(x.p.latin) + '</i></button>'; }).join('');
   };
   T.act.potpick = function (el) {

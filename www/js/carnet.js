@@ -137,7 +137,7 @@
   T.input.cnsearch = function (el) {
     var r = document.getElementById('cn-pres'); if (!r) return;
     var q = el.value.trim(); if (!q) { r.innerHTML = ''; return; }
-    var res = T.search.plants(q, {}).slice(0, 5);
+    var res = T.search.toutes(q, {}).slice(0, 5);
     r.innerHTML = res.length ? res.map(function (x) { return '<button class="item" data-act="cnpick" data-id="' + esc(x.p.id) + '"><b>' + esc(x.p.nom) + '</b><i>' + esc(x.p.latin) + '</i></button>'; }).join('') : '<p class="muted small">Aucune plante trouvée. Vous pouvez écrire la note sans plante.</p>';
   };
   T.act.cnpick = function (el) {

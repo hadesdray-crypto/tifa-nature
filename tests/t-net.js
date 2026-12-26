@@ -109,7 +109,7 @@ module.exports = async function ({ L, browser, base }) {
   await go(p, '#/photo', 300);
   await p.evaluate(() => { T.store.s.plantnet = { key: 'cle-de-test-0123456789abcdef' }; T.ident.photo = 'data:image/jpeg;base64,/9j/4AAQ'; T.ident.blob = new Blob(['x'], { type: 'image/jpeg' }); T.render(true); }); await L.sleep(200);
   d = await dis('[data-act="identgo"]'); vt = await view(p);
-  L.check('reconnaissance par photo : bouton grisé, raison écrite, mode guidé proposé à la place', d && d.d && /Demande une connexion internet/.test(vt) && /mode guidé/i.test(vt) && /Mode guidé/.test(vt), vt.slice(0, 400));
+  L.check('deuxième avis en ligne : bouton grisé, raison écrite, la lecture sans connexion reste proposée', d && d.d && /Demande une connexion internet/.test(vt) && /marche sans connexion/i.test(vt), vt.slice(0, 400));
   await go(p, '#/maladie', 300);
   await p.evaluate(() => { T.diag.photo = 'data:image/jpeg;base64,/9j/4AAQ'; T.diag.blob = new Blob(['x'], { type: 'image/jpeg' }); T.render(true); }); await L.sleep(200);
   vt = await view(p);

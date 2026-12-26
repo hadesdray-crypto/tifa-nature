@@ -177,7 +177,7 @@
   T.input.dssearch = function (el) {
     var r = document.getElementById('ds-res'); if (!r) return;
     var q = el.value.trim(); if (!q) { r.innerHTML = ''; return; }
-    var res = []; try { res = T.search.plants(q, {}).slice(0, 5); } catch (e) { res = []; }
+    var res = []; try { res = T.search.toutes(q, {}).slice(0, 5); } catch (e) { res = []; }
     r.innerHTML = res.length ? res.map(function (x) { return '<button class="item" data-act="dspick" data-id="' + esc(x.p.id) + '"><b>' + esc(x.p.nom) + '</b><i>' + esc(x.p.latin) + '</i></button>'; }).join('') : '<p class="muted small">Aucune plante trouvée. Vous pouvez écrire un nom libre plus bas.</p>';
   };
   T.act.dspick = function (el) {

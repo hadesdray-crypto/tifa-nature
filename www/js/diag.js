@@ -174,7 +174,7 @@
   T.input.diagplant = function (el) {
     var r = document.getElementById('dres'); if (!r) return;
     var q = el.value.trim(); if (!q) { r.innerHTML = ''; return; }
-    r.innerHTML = T.search.plants(q, {}).slice(0, 5).map(function (x) { return '<button class="item" data-act="dplant" data-id="' + T.esc(x.p.id) + '"><b>' + T.esc(x.p.nom) + '</b><i>' + T.esc(x.p.latin) + '</i></button>'; }).join('');
+    r.innerHTML = T.search.toutes(q, {}).slice(0, 5).map(function (x) { return '<button class="item" data-act="dplant" data-id="' + T.esc(x.p.id) + '"><b>' + T.esc(x.p.nom) + '</b><i>' + T.esc(x.p.latin) + '</i></button>'; }).join('');
   };
   T.act.dplant = function (el) { D.plantId = el.getAttribute('data-id') || ''; D.results = null; T.render(true); };
   T.act.dpart = function (el) { var k = el.getAttribute('data-p'); D.parts[k] = !D.parts[k]; T.render(true); };

@@ -122,8 +122,8 @@
   };
 
   /* ---------- Fenêtre d'explications (toucher le voyant) ---------- */
-  var SANS = ['Les fiches des plantes, les conseils et le calendrier', 'Mes pots, Mon jardin, Mon planning et le carnet', 'Le diagnostic par questions et le mode guidé pour reconnaître une plante', 'La dernière météo enregistrée', 'Silence, ça pousse ! : la dernière liste, vos favoris, vos notes et les vidéos gardées sur le téléphone'];
-  var AVEC = ['La reconnaissance d\'une plante par photo', 'L\'analyse d\'une photo de maladie', 'Une nouvelle météo', 'Les mises à jour de l\'appli', 'Les liens vers des sites', 'La liste à jour et la lecture en ligne des vidéos Silence'];
+  var SANS = ['Les fiches des plantes, les conseils et le calendrier', 'Mes pots, Mon jardin, Mon planning et le carnet', 'La reconnaissance d\'une plante et d\'une maladie par photo', 'La dernière météo enregistrée', 'Silence, ça pousse ! : la dernière liste, vos favoris, vos notes et les vidéos gardées sur le téléphone'];
+  var AVEC = ['La recherche d\'une plante sur internet et les photos de comparaison', 'Les deuxièmes avis Pl@ntNet et Gemini', 'Une nouvelle météo', 'Les mises à jour de l\'appli', 'Les liens vers des sites', 'La liste à jour et la lecture en ligne des vidéos Silence'];
   function infoHtml() {
     var e = N.etat(), h = '<div class="notice ' + (e === 'en-ligne' ? 'ok' : 'warn') + '"><b>' + T.esc(N.libelle(e)) + '.</b> ' +
       (e === 'en-ligne' ? 'Tout est disponible.' : (e === 'hors-ligne' ? 'Le téléphone n\'a pas de connexion. L\'appli continue de marcher, sauf ce qui demande internet.' : 'Vous avez choisi de ne pas utiliser internet. L\'appli n\'envoie aucune demande.')) + '</div>';
@@ -140,7 +140,7 @@
   T.act.netset = function (el) { N.choisir(el.getAttribute('data-val') === '1'); };
   N.reglagesHtml = function (seg) {
     var e = N.etat();
-    return '<div class="card"><h2>Connexion</h2><p class="muted small">En mode hors connexion, l\'appli n\'utilise jamais internet : ni reconnaissance par photo, ni météo, ni mises à jour, ni vidéos en ligne. Tout le reste marche.</p>' +
+    return '<div class="card"><h2>Connexion</h2><p class="muted small">En mode hors connexion, l\'appli n\'utilise jamais internet : ni recherche en ligne, ni météo, ni mises à jour, ni vidéos en ligne. Tout le reste marche.</p>' +
       seg('netset', [['0', 'En ligne si possible'], ['1', 'Hors connexion']], chosen() ? '1' : '0') +
       '<p class="small" role="status">Maintenant : <b>' + T.esc(N.libelle(e)) + '</b>.</p></div>';
   };

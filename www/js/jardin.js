@@ -319,7 +319,7 @@
     var r = document.getElementById('jp-res'), g = J.get(), it = find(pickFor); if (!r || !g || !it) return;
     var q = el.value.trim();
     if (!q) { r.innerHTML = suggestHtml(g, it); return; }
-    var res = T.search.plants(q, {}).slice(0, 6).map(function (x) { return x.p; });
+    var res = T.search.toutes(q, {}).slice(0, 6).map(function (x) { return x.p; });
     r.innerHTML = res.length ? plantRows(g, it, res) : '<p class="muted small">Aucune plante trouvée. Essayez un autre mot.</p>';
   };
   T.act.jppick = function (el) {
