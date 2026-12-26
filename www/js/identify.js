@@ -110,8 +110,26 @@
     I.ajout = false; I.photos.push(u); I.results = null; I.error = ''; I.web = ''; I.mauvaise = '';
     analyser(u);
   };
+  /* IA en ligne : seulement si la personne l'a branchée */
+  function demanderIA() {
+    var l = I.photos.slice(); I.ia = null; I.iaErr = '';
+    if (!T.ia || !T.ia.active()) { I.iaEtat = ''; return; }
+    if (!T.ia.prete()) { I.iaEtat = 'non'; return; }
+    I.iaEtat = 'cours';
+    T.ia.regarder(l).then(function (r) { if (I.photos.length !== l.length || I.photos[0] !== l[0]) return; I.ia = r; I.iaEtat = r.rien ? 'rien' : 'fait'; peindre(); }, function (e) { if (I.photos[0] !== l[0]) return; I.iaErr = T.ia.pourquoi(e); I.iaEtat = 'rate'; peindre(); });
+  }
+  T.act.iaencore = function () { demanderIA(); T.render(true); };
+  function carteIA() {
+    var r = I.ia; if (!r || r.rien) return '';
+    var p = T.ia.fiche(r.latin, r.plante, r.noms), h = '<div class="card piste"><p class="small muted" style="margin-bottom:0">Reconnue par ' + T.esc(r.ia) + '</p><h3 style="margin-top:.1rem">' + T.esc(r.plante || r.latin) + '</h3><p class="muted small"><i>' + T.esc(r.latin) + '</i></p>' + (r.certitude ? '<div class="tags"><span class="tag ' + (/forte/i.test(r.certitude) ? 'ok' : 'warn') + '">Certitude ' + T.esc(String(r.certitude).slice(0, 20)) + '</span></div>' : '') + (r.indices ? '<p>' + T.esc(String(r.indices).slice(0, 400)) + '</p>' : '');
+    if (p) h += '<a class="btn primary block" href="#/plante/' + T.esc(p.id) + '">Voir sa fiche et ses maladies</a>';
+    if (r.cause) h += '<details class="more"><summary>Elle a peut-être un problème</summary>' + T.ia.carteSante(r) + '</details>';
+    var a = (Array.isArray(r.autres) ? r.autres : []).slice(0, 3).filter(function (x) { return x && (x.plante || x.latin); });
+    if (a.length) h += '<p class="lbl">Ou peut-être</p><div class="chips">' + a.map(function (x) { return '<button class="chip" data-act="searchfor" data-q="' + T.esc(String(x.latin || x.plante).slice(0, 60)) + '">' + T.esc(String(x.plante || x.latin).slice(0, 60)) + '</button>'; }).join('') + '</div>';
+    return h + '<p class="small muted">Une intelligence artificielle peut se tromper : comparez avec la fiche.</p></div>';
+  }
   function analyser(u) {
-    I.etat = 'cours';
+    I.etat = 'cours'; demanderIA();
     var q = T.modele && I.force !== u ? T.modele.qualite(u).then(function (r) { return r.lumiere < 32 ? 'sombre' : (r.nettete < 9 ? 'floue' : ''); }, function () { return ''; }) : Promise.resolve('');
     q.then(function (m) {
       if (I.photos.indexOf(u) < 0) return;
@@ -148,11 +166,14 @@
     var nb = l.filter(function (r) { return r.score >= 0.05; }).length || Math.min(l.length, 3); nb = Math.min(4, niv === 'sure' ? Math.min(nb, 2) : nb);
     e.push(I.etat === 'cours' ? { t: 'Lecture de la photo', s: 'cours', d: 'Votre téléphone compare la photo à 1 569 plantes, sans internet. Quelques secondes.' } : (I.etat === 'erreur' ? { t: 'Lecture de la photo', s: 'non', d: 'La lecture n\'a pas pu se faire sur ce téléphone.' } : { t: 'Lecture de la photo', s: l.length ? 'fait' : 'rien', d: l.length ? 'Comparée à 1 569 plantes, sans internet.' : 'Plus aucune piste.' }));
     if (I.etat === 'fini') e.push(I.web === 'cours' ? { t: 'Photos de comparaison sur internet', s: 'cours', d: 'Je cherche ces plantes sur Wikipédia…' } : (I.web === 'fait' ? { t: 'Photos de comparaison sur internet', s: 'fait', d: 'Comparez avec votre photo.' } : { t: 'Photos de comparaison sur internet', s: 'non', d: I.web === 'non' ? 'Pas de connexion : les noms restent valables.' : 'Internet n\'a pas répondu.' }));
-    h += T.etapes(e);
+    if (I.iaEtat) e.splice(1, 0, { t: 'Lecture par l\'IA sur internet', s: { cours: 'cours', fait: 'fait', rien: 'rien', rate: 'non', non: 'non' }[I.iaEtat], d: { cours: T.ia.nom() + ' regarde la photo…', fait: 'Réponse reçue.', rien: 'L\'IA ne voit pas de plante sur cette photo.', rate: I.iaErr, non: 'Pas de connexion internet.' }[I.iaEtat] });
+    h += T.etapes(e) + (I.iaEtat === 'rate' ? '<button class="btn block" data-act="iaencore">Redemander à l\'IA</button>' : '') + carteIA();
     if (I.etat === 'erreur') return h + '<button class="btn block" data-act="irelance">Réessayer</button>';
     if (I.etat !== 'fini') return h;
     if (I.mauvaise) h += '<div class="notice warn">La photo est ' + (I.mauvaise === 'sombre' ? 'trop sombre' : 'un peu floue') + ' : le résultat est moins sûr. Reprenez-la à la lumière du jour, sans bouger.</div>';
     h += '<label class="lbl">Où est cette plante ?</label>' + '<div class="chips">' + [['', 'Je ne sais pas'], ['i', 'Dans la maison'], ['d', 'Dehors']].map(function (o) { return '<button class="chip' + (I.lieuPhoto === o[0] ? ' on' : '') + '" data-act="ilieu" data-val="' + o[0] + '" aria-pressed="' + (I.lieuPhoto === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div>';
+    if (niv !== 'sure' && T.ia) h += T.ia.invite();
+    if (I.ia && !I.ia.rien) h += '<h3>Ce que l\'application voit toute seule</h3>';
     if (niv === 'non') h += '<div class="notice warn"><b>Je ne suis pas sûr.</b> Aucune plante ne ressort nettement. Voici les moins éloignées. Une deuxième photo aide beaucoup.</div>';
     else if (niv === 'sure') h += '<div class="notice ok"><b>Plante reconnue.</b> Vérifiez avec la photo de comparaison.</div>';
     else h += '<div class="notice"><b>' + (nb > 1 ? 'Plusieurs plantes se ressemblent.' : 'Une piste ressort.') + '</b> Comparez les photos, ou ajoutez une deuxième photo.</div>';
@@ -162,7 +183,7 @@
   }
   T.act.inom = function () { var i = document.getElementById('i-nom'), v = i ? i.value.trim() : ''; if (!v) { T.toast('Écrivez d\'abord le nom de la plante.'); return; } T.act.searchfor({ getAttribute: function () { return v; } }); };
   T.act.organ = function (el) { I.organ = el.getAttribute('data-val'); T.render(true); };
-  T.act.identreset = function () { I.photo = null; I.blob = null; I.results = null; I.error = ''; I.guide = { cat: '', lieu: '', fleurit: '' }; I.photos = []; I.lectures = []; I.etat = ''; I.refus = {}; I.imgs = {}; I.web = ''; I.lieuPhoto = ''; I.mauvaise = ''; I.ajout = false; T.render(); };
+  T.act.identreset = function () { I.photo = null; I.blob = null; I.results = null; I.error = ''; I.guide = { cat: '', lieu: '', fleurit: '' }; I.photos = []; I.lectures = []; I.etat = ''; I.refus = {}; I.imgs = {}; I.web = ''; I.lieuPhoto = ''; I.mauvaise = ''; I.ajout = false; I.ia = null; I.iaEtat = ''; I.iaErr = ''; T.render(); };
   T.act.identgo = function () {
     if (!I.photo || !I.blob) { T.toast('Prenez d\'abord une photo.'); return; }
     if (PN.status() !== 'ok') { T.toast('La reconnaissance par photo n\'est pas disponible pour le moment.'); return; }
@@ -212,7 +233,7 @@
       '<a class="btn block" style="margin-top:.5rem" href="#/pots">Voir Mes pots</a>' +
       ((I.photo || anyG || I.results) ? '<button class="btn block" style="margin-top:.5rem" data-act="identreset">Recommencer</button>' : '') + '</div>';
     /* Facultatif : la clé Pl@ntNet, jamais obligatoire */
-    h += '<details class="more"><summary>Pour aller plus loin (facultatif)</summary><div class="card"><p>Si vous le souhaitez, vous pouvez brancher gratuitement le service Pl@ntNet pour avoir un deuxième avis en ligne. Ce n\'est pas nécessaire : l\'application reconnaît déjà les photos toute seule.</p>' +
+    h += '<details class="more"><summary>Pour aller plus loin (facultatif)</summary><div class="card"><a class="btn block" href="#/ia">Brancher l\'IA</a><p style="margin-top:.7rem">Si vous le souhaitez, vous pouvez brancher gratuitement le service Pl@ntNet pour avoir un deuxième avis en ligne. Ce n\'est pas nécessaire : l\'application reconnaît déjà les photos toute seule.</p>' +
       '<a class="btn block" href="#/photo/precise">' + (st === 'nokey' ? 'Découvrir cette option' : 'Gérer ma clé Pl@ntNet') + '</a></div></details>';
     return { title: 'Reconnaître une plante', html: h };
   });

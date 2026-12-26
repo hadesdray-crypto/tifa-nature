@@ -123,7 +123,7 @@
 
   /* ---------- Fenêtre d'explications (toucher le voyant) ---------- */
   var SANS = ['Les fiches des plantes, les conseils et le calendrier', 'Mes pots, Mon jardin, Mon planning et le carnet', 'La reconnaissance d\'une plante et d\'une maladie par photo', 'La dernière météo enregistrée', 'Silence, ça pousse ! : la dernière liste, vos favoris, vos notes et les vidéos gardées sur le téléphone'];
-  var AVEC = ['La recherche d\'une plante sur internet et les photos de comparaison', 'Les deuxièmes avis Pl@ntNet et Gemini', 'Une nouvelle météo', 'Les mises à jour de l\'appli', 'Les liens vers des sites', 'La liste à jour et la lecture en ligne des vidéos Silence'];
+  var AVEC = ['La recherche d\'une plante sur internet et les photos de comparaison', 'L\'aide de l\'IA branchée et l\'avis de Pl@ntNet', 'Une nouvelle météo', 'Les mises à jour de l\'appli', 'Les liens vers des sites', 'La liste à jour et la lecture en ligne des vidéos Silence'];
   function infoHtml() {
     var e = N.etat(), h = '<div class="notice ' + (e === 'en-ligne' ? 'ok' : 'warn') + '"><b>' + T.esc(N.libelle(e)) + '.</b> ' +
       (e === 'en-ligne' ? 'Tout est disponible.' : (e === 'hors-ligne' ? 'Le téléphone n\'a pas de connexion. L\'appli continue de marcher, sauf ce qui demande internet.' : 'Vous avez choisi de ne pas utiliser internet. L\'appli n\'envoie aucune demande.')) + '</div>';

@@ -6,10 +6,24 @@
   function image(url) { return new Promise(function (ok, ko) { var i = new Image(); i.onload = function () { ok(i); }; i.onerror = function () { ko(new Error('image illisible')); }; i.src = url; }); }
   function toile(c) { var t = document.createElement('canvas'); t.width = t.height = c; var g = t.getContext('2d', { willReadFrequently: true }); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; return { c: t, g: g }; }
   /* carré au centre de la photo, ramené à 448 puis 366, et milieu de 320 : la recette d'apprentissage du modèle */
-  function cadre(i, part) {
-    var W = i.naturalWidth, H = i.naturalHeight, m = Math.min(W, H) * part, a = toile(448), b = toile(366);
-    a.g.drawImage(i, (W - m) / 2, (H - m) / 2, m, m, 0, 0, 448, 448); b.g.drawImage(a.c, 0, 0, 366, 366);
+  function cadre(i, part, z) {
+    var W = i.naturalWidth, H = i.naturalHeight, M = Math.min(W, H), m = z ? Math.min(M, Math.max(z.cote * part, M * 0.25)) : M * part, a = toile(448), b = toile(366), x = z ? z.x - m / 2 : (W - m) / 2, y = z ? z.y - m / 2 : (H - m) / 2;
+    a.g.drawImage(i, Math.max(0, Math.min(W - m, x)), Math.max(0, Math.min(H - m, y)), m, m, 0, 0, 448, 448); b.g.drawImage(a.c, 0, 0, 366, 366);
     return b.g.getImageData(23, 23, COTE, COTE).data;
+  }
+  /* où est la plante sur la photo ? (verts, du jaune au bleuté) */
+  function verdure(i) {
+    var k = 160 / Math.max(i.naturalWidth, i.naturalHeight), w = Math.max(4, Math.round(i.naturalWidth * k)), h = Math.max(4, Math.round(i.naturalHeight * k)), c = document.createElement('canvas'); c.width = w; c.height = h;
+    var g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(i, 0, 0, w, h);
+    var d = g.getImageData(0, 0, w, h).data, X = [], Y = [];
+    for (var p = 0; p < w * h; p++) {
+      var r = d[p * 4], v = d[p * 4 + 1], b = d[p * 4 + 2], M = Math.max(r, v, b), m = Math.min(r, v, b), e = M - m, t = !e ? 0 : (M === r ? ((v - b) / e + 6) % 6 : (M === v ? (b - r) / e + 2 : (r - v) / e + 4)) * 60;
+      if (t >= 40 && t <= 170 && e > M * 0.25 && M > 45) { X.push(p % w); Y.push((p / w) | 0); }
+    }
+    var part = X.length / (w * h); if (part < 0.01) return { part: part };
+    var n = function (a, b) { return a - b; }, q = function (l, f) { return l[Math.min(l.length - 1, Math.floor(l.length * f))]; }; X.sort(n); Y.sort(n);
+    var x0 = q(X, 0.04), x1 = q(X, 0.96), y0 = q(Y, 0.04), y1 = q(Y, 0.96);
+    return { part: part, x: (x0 + x1) / 2 / k, y: (y0 + y1) / 2 / k, cote: Math.max(x1 - x0, y1 - y0) / k };
   }
   function script(src) { return new Promise(function (ok, ko) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = function () { s.remove(); ko(new Error('fichier absent : ' + src)); }; document.head.appendChild(s); }); }
   function direct(px) {
@@ -37,7 +51,13 @@
     return image(url).then(function (i) {
       return lance(cadre(i, 1)).then(function (a) {
         if (avance) avance();
-        return lance(cadre(i, 0.7)).then(function (b) { return { p: moyenne([a.p, b.p]), especes: a.especes, ou: a.ou }; }, function () { return a; });
+        var z = verdure(i), fin = function (l) { return { p: moyenne(l), especes: a.especes, ou: a.ou, verte: z.part > 0.03 }; };
+        return lance(cadre(i, 0.7)).then(function (b) {
+          var l = [a.p, b.p], r = fin(l);
+          /* pas sûr : deux lectures de plus, cadrées sur la plante elle-même */
+          if (!z.cote || R.niveau(R.classer([r], '')) === 'sure') return r;
+          return lance(cadre(i, 1.1, z)).then(function (c) { l.push(c.p); return lance(cadre(i, 0.7, z)); }).then(function (c) { l.push(c.p); return fin(l); }, function () { return fin(l); });
+        }, function () { return fin([a.p]); });
       });
     });
   };

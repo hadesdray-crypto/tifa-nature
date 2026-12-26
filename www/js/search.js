@@ -132,16 +132,17 @@
     if (!T.web || !T.web.ok()) b = { s: 'non', d: T.net && T.net.choisi() ? 'Vous avez choisi le mode hors connexion.' : 'Pas de connexion internet.' };
     else if (WEB.q !== q) b = { s: 'attente', d: res.length && res[0].exact ? 'Pas nécessaire : la plante est déjà trouvée.' : 'La recherche va démarrer.' };
     else if (WEB.etat === 'cours') b = { s: 'cours', d: 'Je cherche « ' + q.slice(0, 40) + ' » sur Wikipédia…' };
+    else if (WEB.etat === 'ia') b = { s: 'cours', d: 'Rien sur Wikipédia. Je demande à ' + T.ia.nom() + '…' };
     else if (WEB.etat === 'erreur') b = { s: 'non', d: 'Internet n\'a pas répondu.' };
-    else b = WEB.liste.length ? { s: 'fait', d: WEB.liste.length + ' plante' + (WEB.liste.length > 1 ? 's' : '') + ' trouvée' + (WEB.liste.length > 1 ? 's' : '') + ' sur Wikipédia.' } : { s: 'rien', d: 'Aucune plante de ce nom sur Wikipédia.' };
+    else b = WEB.liste.length ? { s: 'fait', d: WEB.liste.length + ' plante' + (WEB.liste.length > 1 ? 's' : '') + ' trouvée' + (WEB.liste.length > 1 ? 's' : '') + ' sur internet.' } : { s: 'rien', d: 'Aucune plante de ce nom sur internet.' };
     b.t = 'Recherche sur internet';
     return T.etapes([a, b]);
   }
   function webHtml(q) {
     if (!T.web || !T.web.ok()) return '';
     if (WEB.q !== q || WEB.etat === 'erreur') return '<button class="btn block" data-act="webgo">' + (WEB.q === q ? 'Réessayer sur internet' : 'Chercher aussi sur internet') + '</button>';
-    if (WEB.etat === 'cours') return '';
-    if (!WEB.liste.length) return '<div class="notice">Rien trouvé sur internet non plus. Vérifiez l\'écriture du nom, ou prenez la plante en photo.</div><a class="btn primary block" href="#/photo">Reconnaître avec une photo</a>';
+    if (WEB.etat === 'cours' || WEB.etat === 'ia') return '';
+    if (!WEB.liste.length) return '<div class="notice">Rien trouvé sur internet non plus. Vérifiez l\'écriture du nom, ou prenez la plante en photo.</div><a class="btn primary block" href="#/photo">Reconnaître avec une photo</a>' + (T.ia ? '<div style="margin-top:.7rem">' + T.ia.invite() + '</div>' : '');
     return '<h3>Trouvées sur internet</h3>' + WEB.liste.map(function (w, i) {
       return '<button class="item web-item" data-act="webouvre" data-i="' + i + '">' + (w.image ? '<img alt="" loading="lazy" src="' + T.esc(w.image) + '">' : '') + '<span><b>' + T.esc(w.noms[0] || w.latin) + '</b><i>' + T.esc(w.latin) + '</i>' + (w.noms.length > 1 ? '<span class="item-au">Aussi appelée : ' + T.esc(w.noms.slice(1, 5).join(', ')) + '</span>' : '') + '</span></button>';
     }).join('');
@@ -153,7 +154,11 @@
   S.lancerWeb = function () {
     var q = T.searchState.q.trim(); if (!q || !T.web || !T.web.ok()) return;
     WEB.q = q; WEB.etat = 'cours'; WEB.liste = []; majWeb();
-    T.web.chercher(q).then(function (l) { if (WEB.q === q) { WEB.liste = l; WEB.etat = 'fini'; majWeb(); } }, function () { if (WEB.q === q) { WEB.etat = 'erreur'; majWeb(); } });
+    T.web.chercher(q).then(function (l) {
+      if (l.length || !T.ia || !T.ia.prete()) return l;
+      if (WEB.q === q) { WEB.etat = 'ia'; majWeb(); }
+      return T.ia.quelNom(q).then(function (r) { if (!r.latin) return []; return T.web.parLatin(r.latin).catch(function () { return null; }).then(function (w) { var n = [r.plante].concat(Array.isArray(r.noms) ? r.noms.map(String) : []).filter(Boolean).slice(0, 8); return [w ? Object.assign({}, w, { noms: n.concat(w.noms) }) : { latin: r.latin, noms: n, texte: '', image: '', url: '' }]; }); }, function () { return []; });
+    }).then(function (l) { if (WEB.q === q) { WEB.liste = l; WEB.etat = 'fini'; majWeb(); } }, function () { if (WEB.q === q) { WEB.etat = 'erreur'; majWeb(); } });
   };
   S.auto = function () {
     clearTimeout(WEB.minuteur);

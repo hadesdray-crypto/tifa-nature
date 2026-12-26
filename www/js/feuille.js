@@ -425,7 +425,8 @@
     if (al) out.push({ id: 'meteo:' + al, kind: 'meteo', text: 'Attention, ' + al });
     if (n > 0) out.push({ id: 'taches:' + n, kind: 'taches', text: 'Il y a ' + plur(n, 'tâche') + ' à faire aujourd\'hui ou en retard.' });
     if (due > 0) out.push({ id: 'pots:' + due, kind: 'pots', text: plur(due, 'pot') + (due > 1 ? ' ont' : ' a') + ' peut-être soif. Allez voir dans Mes pots.' });
-    if (m && m.semer && m.semer.length) out.push({ id: 'semis:' + T.monthNow(), kind: 'semis', text: 'Ce mois-ci, c\'est le moment de semer : ' + m.semer.slice(0, 4).join(', ') + '.' });
+    var sm = m && m.semer ? m.semer.filter(function (x) { return !/^rien/i.test(x); }) : [];
+    if (sm.length) out.push({ id: 'semis:' + T.monthNow(), kind: 'semis', text: 'Ce mois-ci, c\'est le moment de semer : ' + sm.slice(0, 4).join(', ') + '.' });
     return out;
   }
   function busy() { return modalOpen() || !!menu || tourOn || typing || (bub && !bub.hidden && bub.getAttribute('data-btns') === '1'); }

@@ -1,10 +1,8 @@
 {
  "changes": [
-  "Reconnaissance par photo toute neuve : l'application reconnaît 1 569 plantes toute seule, sans internet et sans compte, avec une photo de comparaison.",
-  "Pas sûre du résultat ? Ajoutez une deuxième photo, ou dites si la plante est dans la maison ou dehors.",
-  "Recherche par nom refaite : plus de 1 700 plantes, avec leurs autres noms, même écrits avec une faute.",
-  "Si le nom n'est pas dans l'application, elle le cherche toute seule sur internet, et l'écran dit ce qu'elle est en train de faire.",
-  "Chaque plante a sa fiche, avec ses maladies, ses insectes et ses carences, et peut être ajoutée à vos pots.",
-  "Les résultats s'affichent juste sous la case de recherche."
+  "Nouveau dans les réglages : « Brancher l'IA ». Une fois branchée, elle reconnaît les plantes même sur une photo ancienne, floue ou mal cadrée.",
+  "« Ma plante est malade » reconnaît maintenant la plante, puis cherche ce qui ne va pas.",
+  "La lecture sans internet cadre toute seule sur la plante quand la photo est difficile.",
+  "La bulle de Feuille ne couvre plus le menu du bas."
  ]
 }
