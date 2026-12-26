@@ -1,0 +1,552 @@
+[
+ {
+  "dit": "bonjour je voudrais soigner ma plante elle va pas bien",
+  "attendu": "demander_nom",
+  "plante": ""
+ },
+ {
+  "dit": "faut que j'arrose ma plante mais je sais pas trop quand",
+  "attendu": "demander_nom",
+  "plante": ""
+ },
+ {
+  "dit": "comment connaitre une plante que j ai chez moi",
+  "attendu": "demander_nom",
+  "plante": ""
+ },
+ {
+  "dit": "je veu savoir ce que c est la plante qui est dans mon salon",
+  "attendu": "demander_nom",
+  "plante": ""
+ },
+ {
+  "dit": "ma plante est malade aidez moi",
+  "attendu": "demander_nom",
+  "plante": ""
+ },
+ {
+  "dit": "je voudrais m occuper de mes plantes du jardin mais je connais rien",
+  "attendu": "demander_nom",
+  "plante": ""
+ },
+ {
+  "dit": "on peut me dire tout sur ma plante",
+  "attendu": "demander_nom",
+  "plante": ""
+ },
+ {
+  "dit": "j ai une plante sur le balcon je veux la soigner comment faire",
+  "attendu": "demander_nom",
+  "plante": ""
+ },
+ {
+  "dit": "ca fait longtemps que j ai pas arrosé mes plantes que faire",
+  "attendu": "demander_nom",
+  "plante": ""
+ },
+ {
+  "dit": "parle moi de ma plante là je veux la connaitre",
+  "attendu": "demander_nom",
+  "plante": ""
+ },
+ {
+  "dit": "c est quoi la lavande",
+  "attendu": "plante",
+  "plante": "lavande"
+ },
+ {
+  "dit": "dis moi tout sur le basilic svp",
+  "attendu": "plante",
+  "plante": "basilic"
+ },
+ {
+  "dit": "je veux connaitre le monstera",
+  "attendu": "plante",
+  "plante": "monstera"
+ },
+ {
+  "dit": "parle moi du romarin",
+  "attendu": "plante",
+  "plante": "romarin"
+ },
+ {
+  "dit": "qu'est ce que c'est le pothos",
+  "attendu": "plante",
+  "plante": "pothos"
+ },
+ {
+  "dit": "la ciboulette c est quelle plante",
+  "attendu": "plante",
+  "plante": "ciboulette"
+ },
+ {
+  "dit": "je voudrais savoir ce qu'est un aloe vera",
+  "attendu": "plante",
+  "plante": "aloe vera"
+ },
+ {
+  "dit": "bon jour c est quoi le geranium",
+  "attendu": "plante",
+  "plante": "géranium"
+ },
+ {
+  "dit": "connaitre la fougere svp",
+  "attendu": "plante",
+  "plante": "fougère"
+ },
+ {
+  "dit": "dis moi ce qu est le figuier",
+  "attendu": "plante",
+  "plante": "figuier"
+ },
+ {
+  "dit": "faut il arroser le basilic tous les jours",
+  "attendu": "arroser",
+  "plante": "basilic"
+ },
+ {
+  "dit": "combien de fois j arrose ma tomate",
+  "attendu": "arroser",
+  "plante": "tomate"
+ },
+ {
+  "dit": "mon cactus faut l arroser quand",
+  "attendu": "arroser",
+  "plante": "cactus"
+ },
+ {
+  "dit": "j'arrose le monstera combien",
+  "attendu": "arroser",
+  "plante": "monstera"
+ },
+ {
+  "dit": "l orchidee faut l arroser comment",
+  "attendu": "arroser",
+  "plante": "orchidée"
+ },
+ {
+  "dit": "arrosage du fraisier en été",
+  "attendu": "arroser",
+  "plante": "fraisier"
+ },
+ {
+  "dit": "le géranium il veut de l eau souvent ?",
+  "attendu": "arroser",
+  "plante": "géranium"
+ },
+ {
+  "dit": "faut arrosser la menthe ?",
+  "attendu": "arroser",
+  "plante": "menthe"
+ },
+ {
+  "dit": "combien d eau pour la lavande",
+  "attendu": "arroser",
+  "plante": "lavande"
+ },
+ {
+  "dit": "ma courgette a soif faut la arroser combien",
+  "attendu": "arroser",
+  "plante": "courgette"
+ },
+ {
+  "dit": "ou je mets le basilic dans la maison",
+  "attendu": "placer",
+  "plante": "basilic"
+ },
+ {
+  "dit": "le cactus il va ou le soleil",
+  "attendu": "placer",
+  "plante": "cactus"
+ },
+ {
+  "dit": "ma fougere au soleil ou a l'ombre",
+  "attendu": "placer",
+  "plante": "fougère"
+ },
+ {
+  "dit": "je place l'orchidee dans la cuisine c est bien",
+  "attendu": "placer",
+  "plante": "orchidée"
+ },
+ {
+  "dit": "où mettre l aloe vera",
+  "attendu": "placer",
+  "plante": "aloe vera"
+ },
+ {
+  "dit": "le lierre il peut aller dans le salon",
+  "attendu": "placer",
+  "plante": "lierre"
+ },
+ {
+  "dit": "je veux mettre le romarin sur le balcon c'est ok",
+  "attendu": "placer",
+  "plante": "romarin"
+ },
+ {
+  "dit": "est ce que le ficus peut être dans la chambre",
+  "attendu": "placer",
+  "plante": "ficus"
+ },
+ {
+  "dit": "le monstera il aime quoi comme lumiere où le mettre",
+  "attendu": "placer",
+  "plante": "monstera"
+ },
+ {
+  "dit": "je veux mettre mon bégonia dehors",
+  "attendu": "placer",
+  "plante": "bégonia"
+ },
+ {
+  "dit": "mes feuilles de tomate sont toutes jaunes que faire",
+  "attendu": "soigner",
+  "plante": "tomate"
+ },
+ {
+  "dit": "le ficus perd toutes ses feuilles",
+  "attendu": "soigner",
+  "plante": "ficus"
+ },
+ {
+  "dit": "ma rose a des taches noires sur les feuilles",
+  "attendu": "soigner",
+  "plante": "rosier"
+ },
+ {
+  "dit": "le basilic il est tout noir et mou",
+  "attendu": "soigner",
+  "plante": "basilic"
+ },
+ {
+  "dit": "mon pothos a les feuilles jaunes",
+  "attendu": "soigner",
+  "plante": "pothos"
+ },
+ {
+  "dit": "la lavande elle est toute seche",
+  "attendu": "soigner",
+  "plante": "lavande"
+ },
+ {
+  "dit": "mon monstera a des trous et des taches",
+  "attendu": "soigner",
+  "plante": "monstera"
+ },
+ {
+  "dit": "mon géranium il est tout pâle je le sauve comment",
+  "attendu": "soigner",
+  "plante": "géranium"
+ },
+ {
+  "dit": "le fraisier a des feuilles marron",
+  "attendu": "soigner",
+  "plante": "fraisier"
+ },
+ {
+  "dit": "mon hortensia ses fleurs sont brunes",
+  "attendu": "soigner",
+  "plante": "hortensia"
+ },
+ {
+  "dit": "le muguet c est toxique pour les enfants",
+  "attendu": "toxique",
+  "plante": "muguet"
+ },
+ {
+  "dit": "est ce que le laurier rose est dangereux",
+  "attendu": "toxique",
+  "plante": "laurier-rose"
+ },
+ {
+  "dit": "mon chat a mangé du lierre est ce grave",
+  "attendu": "toxique",
+  "plante": "lierre"
+ },
+ {
+  "dit": "la digitale elle est mortelle",
+  "attendu": "toxique",
+  "plante": "digitale"
+ },
+ {
+  "dit": "le dieffenbachia c est poison ?",
+  "attendu": "toxique",
+  "plante": "dieffenbachia"
+ },
+ {
+  "dit": "est ce que l if est toxique",
+  "attendu": "toxique",
+  "plante": "if"
+ },
+ {
+  "dit": "la belladone c est dangereux",
+  "attendu": "toxique",
+  "plante": "belladone"
+ },
+ {
+  "dit": "le ricin est il dangereux pour les enfants",
+  "attendu": "toxique",
+  "plante": "ricin"
+ },
+ {
+  "dit": "le colchique est toxique",
+  "attendu": "toxique",
+  "plante": "colchique"
+ },
+ {
+  "dit": "le philodendron est pas bon pour les chiens",
+  "attendu": "toxique",
+  "plante": "philodendron"
+ },
+ {
+  "dit": "quand planter les tomates",
+  "attendu": "planter",
+  "plante": "tomate"
+ },
+ {
+  "dit": "il faut semer quoi les radis en mars",
+  "attendu": "planter",
+  "plante": "radis"
+ },
+ {
+  "dit": "quand je plante les poireaux",
+  "attendu": "planter",
+  "plante": "poireau"
+ },
+ {
+  "dit": "tailler le rosier c est quand",
+  "attendu": "planter",
+  "plante": "rosier"
+ },
+ {
+  "dit": "je peux planter la lavande en automne",
+  "attendu": "planter",
+  "plante": "lavande"
+ },
+ {
+  "dit": "on sème quand la laitue",
+  "attendu": "planter",
+  "plante": "laitue"
+ },
+ {
+  "dit": "semer les carottes en quelle saison",
+  "attendu": "planter",
+  "plante": "carotte"
+ },
+ {
+  "dit": "quand planter le fraisier",
+  "attendu": "planter",
+  "plante": "fraisier"
+ },
+ {
+  "dit": "il faut tailler quand le figuier",
+  "attendu": "planter",
+  "plante": "figuier"
+ },
+ {
+  "dit": "planter l ail c est en quelle saison",
+  "attendu": "planter",
+  "plante": "ail"
+ },
+ {
+  "dit": "j ai pris une photo de la plante du jardin tu peux me dire",
+  "attendu": "photo",
+  "plante": ""
+ },
+ {
+  "dit": "ca c est quoi cette fleur",
+  "attendu": "photo",
+  "plante": ""
+ },
+ {
+  "dit": "regarde cette photo c est quelle plante",
+  "attendu": "photo",
+  "plante": ""
+ },
+ {
+  "dit": "je sais pas le nom de cette petite plante là",
+  "attendu": "photo",
+  "plante": ""
+ },
+ {
+  "dit": "j ai trouvé une plante dans la forêt c est quoi",
+  "attendu": "photo",
+  "plante": ""
+ },
+ {
+  "dit": "tu peux reconnaitre la plante sur ma photo",
+  "attendu": "photo",
+  "plante": ""
+ },
+ {
+  "dit": "j veux savoir le nom de la plante regarde",
+  "attendu": "photo",
+  "plante": ""
+ },
+ {
+  "dit": "elle est bizarre cette plante je sais pas ce que c est",
+  "attendu": "photo",
+  "plante": ""
+ },
+ {
+  "dit": "je prends en photo et tu me dis",
+  "attendu": "photo",
+  "plante": ""
+ },
+ {
+  "dit": "la plante là sur le trottoir c est quoi",
+  "attendu": "photo",
+  "plante": ""
+ },
+ {
+  "dit": "je comprends rien je suis perdu",
+  "attendu": "perdu",
+  "plante": ""
+ },
+ {
+  "dit": "je trouve pas où il faut cliquer",
+  "attendu": "perdu",
+  "plante": ""
+ },
+ {
+  "dit": "aide moi je sais pas comment ca marche",
+  "attendu": "perdu",
+  "plante": ""
+ },
+ {
+  "dit": "je suis perdu dans l appli",
+  "attendu": "perdu",
+  "plante": ""
+ },
+ {
+  "dit": "ou est ce qu on met le bouton",
+  "attendu": "perdu",
+  "plante": ""
+ },
+ {
+  "dit": "je comprend pas comment faire ici",
+  "attendu": "perdu",
+  "plante": ""
+ },
+ {
+  "dit": "j ai rien compris qu est ce que je fais",
+  "attendu": "perdu",
+  "plante": ""
+ },
+ {
+  "dit": "bon ben je sais pas du tout quoi faire",
+  "attendu": "perdu",
+  "plante": ""
+ },
+ {
+  "dit": "y a rien qui marche je suis paumé",
+  "attendu": "perdu",
+  "plante": ""
+ },
+ {
+  "dit": "comment je reviens en arrière",
+  "attendu": "perdu",
+  "plante": ""
+ },
+ {
+  "dit": "comment mettre à jour l appli",
+  "attendu": "page",
+  "plante": ""
+ },
+ {
+  "dit": "je veux changer la voix de la dame",
+  "attendu": "page",
+  "plante": ""
+ },
+ {
+  "dit": "comment je fais pour grossir le texte",
+  "attendu": "page",
+  "plante": ""
+ },
+ {
+  "dit": "où je vois mes pots",
+  "attendu": "page",
+  "plante": ""
+ },
+ {
+  "dit": "je veux voir les vidéos",
+  "attendu": "page",
+  "plante": ""
+ },
+ {
+  "dit": "où est la musique de l appli",
+  "attendu": "page",
+  "plante": ""
+ },
+ {
+  "dit": "ou est le calendrier",
+  "attendu": "page",
+  "plante": ""
+ },
+ {
+  "dit": "je veux voir la page des engrais",
+  "attendu": "page",
+  "plante": ""
+ },
+ {
+  "dit": "où sont les insectes",
+  "attendu": "page",
+  "plante": ""
+ },
+ {
+  "dit": "comment je branche l IA",
+  "attendu": "page",
+  "plante": ""
+ },
+ {
+  "dit": "qu est ce qu on fait au jardin ce mois ci",
+  "attendu": "mois",
+  "plante": ""
+ },
+ {
+  "dit": "c est quoi à faire en janvier",
+  "attendu": "mois",
+  "plante": ""
+ },
+ {
+  "dit": "que faire en ce moment dans le jardin",
+  "attendu": "mois",
+  "plante": ""
+ },
+ {
+  "dit": "en décembre on fait quoi dehors",
+  "attendu": "mois",
+  "plante": ""
+ },
+ {
+  "dit": "quoi faire ce mois",
+  "attendu": "mois",
+  "plante": ""
+ },
+ {
+  "dit": "c est la saison de quoi là",
+  "attendu": "mois",
+  "plante": ""
+ },
+ {
+  "dit": "pour le mois qui vient qu est ce qu il faut faire",
+  "attendu": "mois",
+  "plante": ""
+ },
+ {
+  "dit": "c est quoi le programme de ce mois ci",
+  "attendu": "mois",
+  "plante": ""
+ },
+ {
+  "dit": "en février qu est ce que je dois faire",
+  "attendu": "mois",
+  "plante": ""
+ },
+ {
+  "dit": "ce mois ci faut faire quoi au jardin",
+  "attendu": "mois",
+  "plante": ""
+ }
+]

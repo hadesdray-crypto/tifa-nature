@@ -66,8 +66,8 @@ module.exports = async function ({ L, browser, base }) {
   let ms = await st(p);
   L.check('menu : un toucher ouvre le menu', ms.menu);
   const items = await p.evaluate(() => Array.from(document.querySelectorAll('.fe-menu .fe-it')).map((b) => { const r = b.getBoundingClientRect(); return { t: b.textContent.trim(), h: r.height, ok: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight }; }));
-  const want = ['Aide sur cette page', 'Que faire aujourd\'hui ?', 'Poser une question', 'Gestes du jardinier', 'Musique', 'Écouter la plante', 'Changer sa voix', 'Mes réglages Feuille', 'Refaire la visite', 'Me ranger'];
-  L.check('menu : 10 puces étiquetées comme demandé', JSON.stringify(items.map((i) => i.t)) === JSON.stringify(want), JSON.stringify(items.map((i) => i.t)));
+  const want = ['Parlez-moi : je vous guide', 'Aide sur cette page', 'Que faire aujourd\'hui ?', 'Poser une question', 'Gestes du jardinier', 'Musique', 'Écouter la plante', 'Changer sa voix', 'Mes réglages Feuille', 'Refaire la visite', 'Me ranger'];
+  L.check('menu : 11 puces étiquetées comme demandé', JSON.stringify(items.map((i) => i.t)) === JSON.stringify(want), JSON.stringify(items.map((i) => i.t)));
   L.check('menu : toutes les puces >= 44 px et visibles à l\'écran', items.every((i) => i.h >= 44 && i.ok), JSON.stringify(items.filter((i) => i.h < 44 || !i.ok)));
   const fx = await rectOf(p, '.fe-x');
   L.check('menu : bouton « Fermer » visible', fx && fx.h >= 44 && inScreen(fx, vp.W, vp.H));

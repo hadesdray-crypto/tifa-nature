@@ -59,6 +59,17 @@
   A.quelNom = function (q) {
     return demander('Quelle plante appelle-t-on « ' + txt(q, 80) + ' » en français (nom courant, régional, ancien ou mal orthographié) ? Si ce n\'est pas une plante ou si tu ne sais pas, laisse vide. Réponds uniquement avec un objet JSON : {"plante": "nom courant", "latin": "nom botanique genre et espèce", "noms": ["autres noms français"]}').then(function (r) { r.latin = txt(r.latin, 80); r.plante = txt(r.plante, 80); return r; });
   };
+  /* Question libre de jardinage */
+  A.question = function (q, plante) {
+    return demander('Tu es Feuille, l\'aide d\'une application de jardinage. Réponds à cette question en français simple, trois à cinq phrases courtes, pour quelqu\'un qui débute. ' + (plante ? 'La conversation porte sur : ' + plante + '. ' : '') + 'Si la question ne concerne pas les plantes ou le jardin, dis gentiment que tu n\'aides que pour les plantes. Si tu n\'es pas sûre, dis-le. Question : « ' + txt(q, 300) + ' ». Réponds uniquement avec un objet JSON : {"reponse": ""}').then(function (r) { r.reponse = txt(r.reponse, 1200); if (!r.reponse) throw new Error('vide'); return r; });
+  };
+  /* Voix : seule Gemini sait écouter un son */
+  A.ecoute = function () { return A.prete() && !!cle('gemini'); };
+  A.transcrire = function (b64) {
+    var k = cle('gemini'), l = (mag('gemini').modeles || PG).slice(0, 3), der;
+    function suivant() { var m = l.shift(); if (!m) return Promise.reject(der); return gemini(k, m, 'Écris exactement ce que dit la personne, en français. Il est question de plantes et de jardin. Réponds uniquement avec un objet JSON : {"texte": ""}. Si on n\'entend rien, laisse vide.', ['data:audio/wav;base64,' + b64]).then(function (r) { return txt(r.texte, 300); }, function (x) { der = x; return suivant(); }); }
+    return suivant();
+  };
   function txt(v, n) { return String(v == null ? '' : v).replace(/[<>]/g, '').trim().slice(0, n || 600); }
   /* Relie la réponse à une fiche de l'application (complète, catalogue, ou créée) */
   A.fiche = function (latin, nom, noms) {
@@ -144,7 +155,7 @@
       h += '<div class="card"><h3><span class="step-n">2</span>Revenir ici et la coller</h3><button class="btn primary block" data-act="iacoller"' + (ST.busy ? ' disabled' : '') + '>Coller la clé et brancher</button><label class="lbl" for="ia-cle">Ou dans la case</label><input class="field" id="ia-cle" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="320" placeholder="Votre clé" value="' + T.esc(ST.val) + '"><button class="btn block" style="margin-top:.5rem" data-act="iavalider"' + (ST.busy ? ' disabled' : '') + '>Brancher</button>' +
         (ST.busy ? T.etapes([{ t: 'La clé', s: ST.busy === 'cle' ? 'cours' : 'fait', d: ST.busy === 'cle' ? 'Je vérifie qu\'elle est acceptée…' : 'Acceptée.' }, { t: 'Lecture d\'une image', s: ST.busy === 'photo' ? 'cours' : 'attente', d: 'Un essai pour être sûr que tout marche.' }]) : '') + (ST.msg ? '<div class="notice ' + ST.kind + '" role="status">' + T.esc(ST.msg) + '</div>' : '') + '</div>';
     }
-    h += '<div class="card"><h3>Bon à savoir</h3><ul><li>Une fois l\'IA branchée, vos photos de plantes lui sont envoyées par internet pour être reconnues. Évitez d\'y mettre des visages.</li><li>La clé reste sur ce téléphone. Ne la donnez à personne.</li><li>Le nombre de demandes gratuites par jour est limité. Au-delà, l\'application continue seule.</li><li>Sans internet, l\'application continue à reconnaître les plantes toute seule.</li></ul></div>';
+    h += '<div class="card"><h3>Bon à savoir</h3><ul><li>Une fois l\'IA branchée, vos photos de plantes, et ce que vous dites ou demandez à Feuille quand elle ne sait pas répondre, lui sont envoyés par internet. Évitez d\'y mettre des visages ou des informations personnelles.</li><li>La clé reste sur ce téléphone. Ne la donnez à personne.</li><li>Le nombre de demandes gratuites par jour est limité. Au-delà, l\'application continue seule.</li><li>Sans internet, l\'application continue à reconnaître les plantes toute seule.</li></ul></div>';
     return { title: 'Brancher l\'IA', html: h };
   });
 })();

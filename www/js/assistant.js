@@ -233,9 +233,9 @@
     else if (/\bombre\b/.test(n)) paras.push(sol.indexOf('ombre') >= 0 ? 'Oui, elle supporte l\'ombre.' : 'Non, elle a besoin de plus de lumière.');
     else if (/\bsoleil\b/.test(n)) paras.push(sol.indexOf('plein_soleil') >= 0 ? 'Oui, elle aime le soleil.' : 'Attention : trop de soleil direct peut la brûler.');
     paras.push('Lumière : ' + p.heuresSoleil + '.');
-    if (z) paras.push('Meilleure place : ' + z.nom + '.');
+    if (z && sol.length) paras.push('Meilleure place : ' + z.nom + '.');
     if (T.pots && T.pots.orientation) paras.push('Orientation conseillée : ' + T.pots.orientation(p) + '.');
-    paras.push(p.pot && p.pot.possible ? 'En pot : oui, pot d\'environ ' + p.pot.volumeLitres + ' litres. ' + firstSentences(p.pot.conseil, 1) : 'En pot : mieux vaut la pleine terre. ' + firstSentences((p.pot && p.pot.conseil) || '', 1));
+    paras.push(p.pot && p.pot.possible ? (p.pot.volumeLitres ? 'En pot : oui, pot d\'environ ' + p.pot.volumeLitres + ' litres. ' : 'En pot : oui. ') + firstSentences(p.pot.conseil, 1) : 'En pot : mieux vaut la pleine terre. ' + firstSentences((p.pot && p.pot.conseil) || '', 1));
     if (p.interieur && !p.exterieur) paras.push('C\'est une plante d\'intérieur.'); else if (p.interieur) paras.push('Elle vit aussi bien dedans que dehors.');
     return { intent: 'where', title: 'Où placer : ' + p.nom, paras: paras, links: add([plantLink(p)], link('#/pots', 'Mes pots', 'Placer chaque pot au bon endroit')), plantId: p.id };
   }
@@ -249,6 +249,7 @@
   function ansToxic(p) {
     var t = p.toxique || {}, paras = [];
     if (t.chatChien) { paras.push('Attention : ' + lc(p.nom) + ' est toxique pour les chats et les chiens.'); if (t.note) paras.push(t.note); paras.push('Placez-la hors de portée des animaux et des jeunes enfants.'); }
+    else if (p.simple) paras.push('La toxicité de ' + lc(p.nom) + ' n\'est pas vérifiée dans l\'application. Par prudence, n\'en mangez pas et gardez-la loin des enfants et des animaux. Si quelqu\'un en a mangé, appelez un centre antipoison ; pour un animal, un vétérinaire.');
     else { paras.push(p.nom + ' n\'est pas signalée comme toxique pour les chats et les chiens dans l\'application.'); if (t.note) paras.push(t.note); paras.push('Cela ne veut pas dire qu\'elle est sans risque : en cas de doute, ou si un animal ou un enfant en a mangé, appelez un centre antipoison ou un vétérinaire.'); }
     return { intent: 'toxic', title: 'Toxicité : ' + p.nom, paras: paras, links: [plantLink(p)], plantId: p.id };
   }
@@ -350,12 +351,13 @@
   }
 
   /* ---------- Cerveau : de la question à la réponse ---------- */
-  A.answer = function (question) {
+  A.signes = function (t) { return symptoms(spellfix(T.norm(t))).length > 0; };
+  A.answer = function (question, plante) {
     var q = String(question == null ? '' : question).slice(0, 200).trim();
     if (!q) return { intent: 'vide', title: 'Posez votre question', paras: ['Écrivez une question, ou touchez un exemple.'], links: [] };
     if (!idxP) buildPlants();
     var n0 = T.norm(q), n = spellfix(n0), toks = n.split(' '), sq = singStr(n), toks0 = n0.split(' ');
-    var P = findPlant(singStr(n0), toks0) || findPlant(sq, toks);
+    var P = plante || findPlant(singStr(n0), toks0) || findPlant(sq, toks);
     var padded = ' ' + n + ' ';
     function re(r) { return r.test(padded); }
 

@@ -23,6 +23,7 @@ const STEPS = [
   ['(i) toxicité', './t-toxicite', null],
   ['(j) reconnaissance précise', './t-precise', null],
   ['(m) intelligence', './t-ia', null],
+  ['(n) parler', './t-parler', null],
   ['(l) plantes', './t-reco', null],
   ['(k) signalements', './t-signaler', null],
   ['(h) hasard et endurance', './t-stress', null],

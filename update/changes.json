@@ -1,8 +1,8 @@
 {
  "changes": [
-  "Nouveau dans les réglages : « Brancher l'IA ». Une fois branchée, elle reconnaît les plantes même sur une photo ancienne, floue ou mal cadrée.",
-  "« Ma plante est malade » reconnaît maintenant la plante, puis cherche ce qui ne va pas.",
-  "La lecture sans internet cadre toute seule sur la plante quand la photo est difficile.",
-  "La bulle de Feuille ne couvre plus le menu du bas."
+  "Nouveau : parlez à Feuille. Dites « je veux connaître cette plante » : elle demande le nom, la trouve, puis demande si vous voulez l'arroser, la placer, la soigner…",
+  "Perdu ? « Demandez à Feuille » est en bas de chaque page : elle vous emmène au bon endroit.",
+  "Chaque fiche commence par « Que faire avec elle » : l'eau, la lumière, le froid, et ce qu'il faut faire ce mois-ci.",
+  "Le haut des pages prend moins de place."
  ]
 }

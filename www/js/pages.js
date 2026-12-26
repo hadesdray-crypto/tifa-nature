@@ -12,6 +12,7 @@
     var dn = new Date(), JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
     h += '<div class="hero"><h2>' + hello + '</h2><p class="date">' + JOURS[dn.getDay()] + ' ' + dn.getDate() + ' ' + T.MOIS[dn.getMonth()].toLowerCase() + '</p><p>Votre petit jardin, en toute sérénité.</p><a class="search-fake" href="#/trouver">Chercher une plante ou un conseil…</a></div>';
     var now = T.monthNow(), sow = T.D.plantes.filter(function (p) { return (p.semis || []).indexOf(now) >= 0 || (p.plantation || []).indexOf(now) >= 0; }).slice(0, 14);
+    h += '<a class="big t1 sl-home" href="#/parler"><b>Parler à Feuille</b><span>Dites ce que vous cherchez, elle vous guide</span></a>';
     /* Quatre grosses actions */
     h += '<div class="big-grid">' +
       '<a class="big t1" href="#/photo"><b>Reconnaître une plante</b><span>Avec une photo</span></a>' +
@@ -23,7 +24,7 @@
     if (due) h += '<a class="item" href="#/pots"><b>' + due + ' pot' + (due > 1 ? 's' : '') + ' à vérifier</b><i>Voir l\'arrosage dans Mes pots</i></a>';
     /* Tout le reste, replié : rien ne disparaît */
     h += '<details class="more" id="home-more"><summary>Plus de choses</summary>';
-    h += '<a class="item" href="#/trouver"><b>Chercher une plante</b><i>' + T.D.plantes.length + ' fiches</i></a>';
+    h += '<a class="item" href="#/trouver"><b>Chercher une plante par son nom</b><i>' + T.catalogue.total + ' plantes connues</i></a>';
     if (sow.length) h += '<div class="strip-h"><h2>À semer ou planter maintenant</h2><a href="#/calendrier">Calendrier</a></div><div class="strip">' + sow.map(function (p) { return '<a href="#/plante/' + T.esc(p.id) + '" class="' + ((p.semis || []).indexOf(now) >= 0 ? '' : 'k-plant') + '"><b>' + T.esc(p.nom) + '</b><i>' + ((p.semis || []).indexOf(now) >= 0 ? 'Semis' : 'Plantation') + '</i></a>'; }).join('') + '</div>';
     h += '<h2 class="sect">Apprendre et découvrir</h2><div class="big-grid">' +
       '<a class="big t6" href="#/engrais"><b>Engrais et astuces maison</b><span>Marc de café, purin, compost…</span></a>' +
@@ -121,6 +122,7 @@
     return {
       title: 'Comment ça marche', html: '<div class="hero"><h2>Comment ça marche</h2><p>Quelques minutes pour tout comprendre.</p></div>' +
         sec('Chercher une plante', ['Touchez « Trouver » en bas.', 'Tapez un nom, même avec une faute.', 'Touchez la plante : sa fiche explique soleil, arrosage, saisons et conseils.']) +
+        sec('Demander à Feuille', ['Touchez Feuille, la petite feuille verte, puis « Parlez-moi : je vous guide ».', 'Écrivez ce que vous cherchez avec vos mots. Exemple : « je veux connaître cette plante ».', 'Elle demande le nom de la plante, puis ce que vous voulez savoir : l\'arroser, la placer, la soigner…', 'Vous ne connaissez pas le nom ? Dites-le-lui : elle vous propose la photo.']) +
         sec('Reconnaître une plante', ['Touchez « Reconnaître une plante » sur l\'accueil.', 'Prenez une photo nette d\'une feuille ou d\'une fleur.', 'Le résultat s\'affiche tout seul, même sans internet. Comparez avec la photo proposée.', 'Pas sûr ? Ajoutez une deuxième photo, ou dites si la plante est dans la maison ou dehors.', 'Si vous connaissez son nom, écrivez-le dans « Trouver », même avec une faute.']) +
         sec('Ma plante est malade', ['Touchez « Ma plante est malade ».', 'Prenez une photo (facultatif), puis choisissez où est le problème.', 'Touchez ce que vous voyez, puis « Voir le diagnostic » : cause, solution et prévention.']) +
         sec('Mes pots', ['Touchez « Mes pots », puis « Ajouter un pot ».', 'Choisissez la plante : l\'application propose la bonne place (soleil, mi-ombre ou ombre).', 'Touchez « J\'ai arrosé » après chaque arrosage pour suivre le rythme.']) +
@@ -169,7 +171,7 @@
       return '<div class="legal"><h2>Politique de confidentialité</h2>' +
         '<h2>Qui est responsable ?</h2><p>L\'éditeur indiqué dans les mentions légales. Contact :</p>' + f(LG.contact) +
         '<h2>Ce qui reste sur votre téléphone</h2><p>Vos pots, vos réglages et votre licence sont enregistrés uniquement sur votre téléphone. Il n\'y a ni compte, ni publicité, ni outil de suivi.</p>' +
-        '<h2>Vos photos</h2><p>Une photo reste sur votre téléphone. Si vous avez branché une intelligence artificielle dans « Brancher l\'IA » (Gemini de Google ou Agnès), vos photos de plantes et les noms introuvables lui sont envoyés pour être reconnus. Si vous avez branché Pl@ntNet, elle lui est envoyée seulement quand vous touchez « Demander à Pl@ntNet » ou « Voir le diagnostic ». Pour chercher un nom, une description ou une photo de comparaison, seul le nom de la plante est envoyé à Wikipédia et Wikidata. L\'éditeur ne conserve pas vos photos. Pl@ntNet traite la photo selon sa propre politique (plantnet.org).</p>' +
+        '<h2>Vos photos</h2><p>Une photo reste sur votre téléphone. Si vous avez branché une intelligence artificielle dans « Brancher l\'IA » (Gemini de Google ou Agnès), vos photos de plantes, les noms introuvables, vos questions libres à Feuille et votre voix quand vous touchez « Parler » lui sont envoyés pour obtenir une réponse. Si vous avez branché Pl@ntNet, elle lui est envoyée seulement quand vous touchez « Demander à Pl@ntNet » ou « Voir le diagnostic ». Pour chercher un nom, une description ou une photo de comparaison, seul le nom de la plante est envoyé à Wikipédia et Wikidata. L\'éditeur ne conserve pas vos photos. Pl@ntNet traite la photo selon sa propre politique (plantnet.org).</p>' +
         '<h2>Appareil photo</h2><p>L\'accès à l\'appareil photo est demandé une seule fois et sert uniquement à photographier vos plantes.</p>' +
         '<h2>Mises à jour et licence</h2><p>Pour chercher une mise à jour, l\'application contacte GitHub : votre adresse internet (IP) est alors visible par ce service. Le code d\'activation est vérifié sur votre téléphone. Si une vérification en ligne est activée, seuls la référence de la licence et un identifiant aléatoire d\'installation sont envoyés.</p>' +
         '<h2>Voix</h2><p>La lecture à voix haute utilise le moteur de synthèse vocale de votre téléphone. Avec une voix « avec connexion », le texte lu peut être traité par ce moteur.</p>' +

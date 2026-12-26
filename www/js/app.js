@@ -33,7 +33,7 @@
     if (!r) { p = { path: '/accueil', query: {} }; r = T.routes.filter(function (x) { return x.re.test('/accueil'); })[0]; m = r.re.exec('/accueil'); history.replaceState(null, '', '#/accueil'); }
     try { res = r.fn(m); } catch (e) { if (window.console) console.error(e); res = errorPage(); }
     T.cur = { path: p.path, tab: r.tab, root: !!r.root };
-    view.innerHTML = res.html;
+    view.innerHTML = res.html + (T.parler ? T.parler.pied(p.path) : '');
     document.getElementById('title').textContent = res.title || 'Tifa Nature';
     document.getElementById('btn-back').hidden = !!r.root;
     TABS.forEach(function (t) { var b = document.querySelector('#tabs [data-tab="' + t + '"]'); if (b) { b.classList.toggle('on', t === r.tab); b.setAttribute('aria-current', t === r.tab ? 'page' : 'false'); } });
@@ -91,7 +91,7 @@
     }
     m = T.modal({
       title: 'Bienvenue dans Tifa Nature',
-      html: '<p>Votre compagnon de jardinage pour la maison et la petite cour.</p><ul><li>Reconnaître une plante avec une photo</li><li>Comprendre pourquoi elle est malade, et que faire</li><li>Des conseils simples, mois par mois</li></ul><p class="small muted">Presque tout marche sans internet. L\'appareil photo ou le micro ne sont demandés qu\'au moment où vous en avez besoin, une seule fois.</p><p class="small muted">Feuille, votre compagne, peut vous faire une petite visite de 3 étapes. C\'est facultatif.</p>',
+      html: '<p>Votre compagnon de jardinage pour la maison et la petite cour.</p><ul><li>Reconnaître une plante avec une photo</li><li>Comprendre pourquoi elle est malade, et que faire</li><li>Des conseils simples, mois par mois</li></ul><p class="small muted">Presque tout marche sans internet. L\'appareil photo ou le micro ne sont demandés qu\'au moment où vous en avez besoin, une seule fois.</p><p class="small muted">Besoin d\'aide ? Touchez Feuille, la petite feuille verte, et dites-lui ce que vous cherchez : elle vous guide partout.</p>',
       dismissable: false,
       buttons: [
         { label: 'Commencer', primary: true, close: false, onClick: function () { finish(false); return false; } },

@@ -256,7 +256,7 @@
   function isOn() { return cfg().on !== false; }
 
   /* ---------- Menu ---------- */
-  var ITEMS = [['aide', 'Aide sur cette page'], ['today', 'Que faire aujourd\'hui ?'], ['ask', 'Poser une question'], ['gestes', 'Gestes du jardinier'], ['musique', 'Musique'], ['labo', 'Écouter la plante'], ['voix', 'Changer sa voix'], ['reglages', 'Mes réglages Feuille'], ['visite', 'Refaire la visite'], ['ranger', 'Me ranger']];
+  var ITEMS = [['parler', 'Parlez-moi : je vous guide'], ['aide', 'Aide sur cette page'], ['today', 'Que faire aujourd\'hui ?'], ['ask', 'Poser une question'], ['gestes', 'Gestes du jardinier'], ['musique', 'Musique'], ['labo', 'Écouter la plante'], ['voix', 'Changer sa voix'], ['reglages', 'Mes réglages Feuille'], ['visite', 'Refaire la visite'], ['ranger', 'Me ranger']];
   function nav(h) { closeMenu(); if (location.hash === h) { try { T.render(); } catch (e) {} } else location.hash = h; }
   function openMenu() {
     if (menu || !el) return; openedAt = Date.now(); hideBub(); mood('joie', 1500);
@@ -273,7 +273,7 @@
     if (menu && menu.parentNode) menu.parentNode.removeChild(menu); if (back && back.parentNode) back.parentNode.removeChild(back); menu = back = null;
   }
   function menuAct(k) {
-    var go = { ask: '#/assistant', gestes: '#/gestes', musique: '#/musique', labo: '#/labo', voix: '#/reglages', reglages: '#/feuille' };
+    var go = { parler: '#/parler', ask: '#/assistant', gestes: '#/gestes', musique: '#/musique', labo: '#/labo', voix: '#/reglages', reglages: '#/feuille' };
     if (k === 'close') { closeMenu(); return; }
     if (go[k]) { nav(go[k]); if (k === 'voix') setTimeout(function () { say('Ici, vous pouvez choisir ma voix : faites défiler la molette, elle se fait entendre.', 'doux'); }, 500); return; }
     closeMenu();
@@ -355,7 +355,9 @@
     feuille: { e: 'Ici, on règle Feuille : taille, voix, couleur.', a: 'Voici mes réglages. En haut, mon aperçu. Vous choisissez : affichée ou rangée, ma taille, mon niveau d\'insistance, ma voix et les heures calmes, le bonjour du jour, féminin ou masculin, la couleur de la feuille et un accessoire. Réécouter un exemple me fait parler. Refaire la visite relance la visite guidée. Remettre mes réglages par défaut efface mes choix, après confirmation.' },
     autre: { e: 'Je suis là si tu as besoin de moi.', a: 'Je suis là sur tous les écrans. Lisez le titre en haut pour savoir où vous êtes. Le bouton Retour ramène à l\'écran d\'avant, et les cinq boutons du bas vont dans chaque section. Touchez-moi pour mon menu.' }
   };
-  var ROUTES = [[/^\/silence\/videos/, 'silencevideos'], [/^\/silence\/v\//, 'silencevideo'], [/^\/silence\/mes/, 'silencemes'], [/^\/silence\/revoir/, 'silencerevoir'], [/^\/silence\/enfants/, 'silenceenfants'], [/^\/silence\/emissions/, 'silenceemissions'], [/^\/silence\/emission/, 'silenceemission'], [/^\/silence\/liens/, 'silenceliens'], [/^\/silence/, 'silence'], [/^\/signalements/, 'signalements'], [/^\/photo\/precise/, 'precise'], [/^\/dossier/, 'dossier'], [/^\/engrais/, 'engrais'], [/^\/labo\/decouvertes/, 'decouvertes'], [/^\/accueil/, 'accueil'], [/^\/trouver/, 'trouver'], [/^\/plante\//, 'plante'], [/^\/photo/, 'photo'], [/^\/maladie/, 'maladie'], [/^\/pots/, 'pots'], [/^\/(conseils|conseil\/|guide\/)/, 'conseils'], [/^\/calendrier/, 'calendrier'], [/^\/jardin/, 'jardin'], [/^\/planning/, 'planning'], [/^\/carnet/, 'carnet'], [/^\/assistant/, 'assistant'], [/^\/meteo/, 'meteo'], [/^\/calculs/, 'calculs'], [/^\/reglages/, 'reglages'], [/^\/aide/, 'aide'], [/^\/maj/, 'maj'], [/^\/licence/, 'licence'], [/^\/plus/, 'plus'], [/^\/legal\//, 'legal'], [/^\/apropos/, 'apropos'], [/^\/gestes?(\/|$)/, 'gestes'], [/^\/musique/, 'musique'], [/^\/dossier/, 'dossier'], [/^\/engrais/, 'engrais'], [/^\/insecte/, 'insectes'], [/^\/assiette/, 'assiette'], [/^\/labo/, 'labo'], [/^\/feuille/, 'feuille']];
+  HELP.parler = { e: 'Dis-moi ce que tu cherches. Je t\'aide.', a: 'Ici, on se parle. Écrivez ce que vous cherchez avec vos mots, ou touchez une proposition. Je vous demande le nom de la plante, puis ce que vous voulez en faire. Envoyer envoie votre phrase, Parler utilise la voix, et Recommencer repart de zéro.' };
+  HELP.ia = { e: 'Ici, un grand branche l\'intelligence artificielle.', a: 'Ici, vous pouvez brancher une intelligence artificielle gratuite. Choisissez-en une, ouvrez sa page pour obtenir une clé, puis revenez et touchez Coller la clé et brancher. C\'est facultatif.' };
+  var ROUTES = [[/^\/parler/, 'parler'], [/^\/ia$/, 'ia'], [/^\/silence\/videos/, 'silencevideos'], [/^\/silence\/v\//, 'silencevideo'], [/^\/silence\/mes/, 'silencemes'], [/^\/silence\/revoir/, 'silencerevoir'], [/^\/silence\/enfants/, 'silenceenfants'], [/^\/silence\/emissions/, 'silenceemissions'], [/^\/silence\/emission/, 'silenceemission'], [/^\/silence\/liens/, 'silenceliens'], [/^\/silence/, 'silence'], [/^\/signalements/, 'signalements'], [/^\/photo\/precise/, 'precise'], [/^\/dossier/, 'dossier'], [/^\/engrais/, 'engrais'], [/^\/labo\/decouvertes/, 'decouvertes'], [/^\/accueil/, 'accueil'], [/^\/trouver/, 'trouver'], [/^\/plante\//, 'plante'], [/^\/photo/, 'photo'], [/^\/maladie/, 'maladie'], [/^\/pots/, 'pots'], [/^\/(conseils|conseil\/|guide\/)/, 'conseils'], [/^\/calendrier/, 'calendrier'], [/^\/jardin/, 'jardin'], [/^\/planning/, 'planning'], [/^\/carnet/, 'carnet'], [/^\/assistant/, 'assistant'], [/^\/meteo/, 'meteo'], [/^\/calculs/, 'calculs'], [/^\/reglages/, 'reglages'], [/^\/aide/, 'aide'], [/^\/maj/, 'maj'], [/^\/licence/, 'licence'], [/^\/plus/, 'plus'], [/^\/legal\//, 'legal'], [/^\/apropos/, 'apropos'], [/^\/gestes?(\/|$)/, 'gestes'], [/^\/musique/, 'musique'], [/^\/dossier/, 'dossier'], [/^\/engrais/, 'engrais'], [/^\/insecte/, 'insectes'], [/^\/assiette/, 'assiette'], [/^\/labo/, 'labo'], [/^\/feuille/, 'feuille']];
   function pathNow() {
     var p = T.cur && T.cur.path; if (p) return p;
     var h = (location.hash || '').replace(/^#/, '').split('?')[0] || '/accueil'; return h.charAt(0) === '/' ? h : '/' + h;
@@ -459,7 +461,7 @@
     if (c.greet && c.level !== 'discrete' && c.lastGreet !== d) {
       c.lastGreet = d; save();
       var h = new Date().getHours(), g = h < 12 ? 'Bonjour' : (h < 18 ? 'Bon après-midi' : 'Bonsoir');
-      say(g + ' ! Je suis là si vous avez besoin de moi. Touchez-moi pour mon menu.', 'joie');
+      say(g + ' ! Je suis là si vous avez besoin de moi. Touchez-moi et dites-moi ce que vous cherchez.', 'joie');
     }
     setTimeout(check, 7000);
   }

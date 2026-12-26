@@ -245,6 +245,13 @@
     return p.nom + '. ' + p.description + ' Lumière : ' + p.heuresSoleil + '. ' + (z ? 'Meilleure place : ' + z.nom + '. ' : '') + 'Arrosage : ' + p.arrosage.conseil + ' Conseils : ' + T.plain(p.conseils);
   };
   T.fichePlus = T.fichePlus || [];
+  /* L'essentiel en quatre lignes : quoi faire avec cette plante, sans rien déplier */
+  function essentiel(p) {
+    var m = T.monthNow(), R = T.region, l = [], qd = [['semis', 'semer'], ['plantation', 'planter'], ['taille', 'tailler'], ['recolte', 'récolter']].filter(function (k) { return (R ? R.monthsFor(p, k[0]) : (p[k[0]] || [])).indexOf(m) >= 0; }).map(function (k) { return k[1]; });
+    l.push('<b>Eau :</b> ' + T.esc(p.arrosage.conseil)); if (p.soleilIdeal) l.push('<b>Lumière :</b> ' + T.esc(p.heuresSoleil) + (p.interieur && !p.exterieur ? ', à l\'intérieur' : '') + '.');
+    l.push('<b>Froid :</b> ' + T.esc(p.rusticite)); if (qd.length) l.push('<b>Ce mois-ci :</b> c\'est le moment de ' + qd.join(' et de ') + '.');
+    return '<div class="essentiel"><h3>Que faire avec elle</h3><ul>' + l.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul></div>';
+  }
   function nomsHtml(p) { var n = T.catalogue ? T.catalogue.noms(p).slice(1, 13) : []; return n.length ? '<p class="small"><b>Ses autres noms :</b> ' + T.esc(n.join(', ')) + '</p>' : ''; }
   function procheHtml(p) { var f = T.catalogue.proche(p.latin); return f ? '<a class="btn block" style="margin:.5rem 0" href="#/plante/' + T.esc(f.id) + '">Fiche détaillée d\'une plante cousine : ' + T.esc(f.nom) + '</a>' : ''; }
   /* Tout ce qui peut lui arriver, rangé par famille : maladies, insectes, carences, eau et lumière */
@@ -266,7 +273,7 @@
     if (!p) return { title: 'Plante', html: '<div class="notice warn">Cette fiche n\'existe pas. <a href="#/trouver">Retour à la recherche</a></div>' };
     var z = T.pots ? T.pots.zoneFor(p) : null, h = '';
     h += '<div class="card"><h2>' + T.esc(p.nom) + '</h2><p class="muted"><i>' + T.esc(p.latin) + '</i></p>' + nomsHtml(p) + '<p>' + T.esc(p.description) + '</p>' + tagsFor(p, true) + (p.simple ? '<div class="notice small">Conseils donnés pour ce type de plante : <b>' + T.esc(p.typeNom.toLowerCase()) + '</b>. ' + (p.toxique.chatChien ? '' : 'Sa toxicité n\'est pas vérifiée dans l\'application : par prudence, n\'en mangez pas et éloignez enfants et animaux.') + '</div>' + procheHtml(p) : '') +
-      '<div class="row">' + T.voice.button(S.speech(p), 'Écouter la fiche') + '<button class="btn primary" data-act="addpot" data-id="' + T.esc(p.id) + '">Ajouter à mes pots</button></div></div>';
+      essentiel(p) + '<div class="row">' + T.voice.button(S.speech(p), 'Écouter la fiche') + '<button class="btn primary" data-act="addpot" data-id="' + T.esc(p.id) + '">Ajouter à mes pots</button></div><div class="row" style="margin-top:.5rem"><a class="btn grow" href="#/maladie?plante=' + T.esc(p.id) + '">Elle est malade</a><button class="btn grow" data-act="fdemande" data-id="' + T.esc(p.id) + '">Demander à Feuille</button></div></div>';
     if (p.toxique && p.toxique.chatChien) h += '<div class="notice bad"><b>Attention : toxique pour les chats et les chiens.</b> ' + T.esc(p.toxique.note || '') + '</div>';
     h += '<div class="card"><h3>Où la placer</h3><dl class="kv"><dt>Lumière</dt><dd>' + T.esc(p.heuresSoleil) + '</dd>' +
       '<dt>Expositions</dt><dd>' + (!(p.soleil || []).length ? 'Non précisé' : '') + (p.soleil || []).map(function (s) { return T.esc(T.SOLEIL[s] || s); }).join(', ') + '</dd>' +

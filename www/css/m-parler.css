@@ -1,0 +1,17 @@
+/* Conversation avec Feuille */
+.fb { max-width: 92%; padding: .7rem .95rem; border-radius: 1.2rem; margin: 0 0 .6rem; overflow-wrap: anywhere; }
+.fb p { margin: 0; }
+.fb.elle { background: var(--card); box-shadow: var(--shadow); border-bottom-left-radius: .35rem; }
+.fb.moi { background: var(--primary); color: var(--primary-t); margin-left: auto; width: fit-content; border-bottom-right-radius: .35rem; scroll-margin-top: .5rem; }
+.fpuces { margin: .1rem 0 1rem; }
+.fpuces .chip { white-space: normal; text-align: left; overflow-wrap: anywhere; max-width: 100%; }
+.fpied { display: block; margin: 1.2rem 0 .4rem; padding: .85rem 1rem; border-radius: 1rem; background: var(--soft); color: var(--text); text-decoration: none; text-align: center; }
+.fpied b { color: var(--primary-d); text-decoration: underline; }
+.essentiel { margin: .6rem 0; padding: .7rem .9rem; border-radius: 1rem; background: var(--soft); }
+.essentiel h3 { margin: 0 0 .3rem; font-size: 1rem; }
+.essentiel ul { margin: 0; padding-left: 1.1rem; }
+/* En-tête sur une seule ligne : en ligne, l'état devient un point vert (toujours à toucher) ; hors connexion, il reste écrit */
+#btn-back:not([hidden]) ~ .net-badge.en-ligne .net-pill { width: 1rem; height: 1rem; padding: 0; font-size: 0; line-height: 0; background: #8fd09b; border-color: #fff; }
+.tags { align-items: center; }
+#topbar:has(.net-badge.en-ligne) #btn-back:not([hidden]) ~ #title { white-space: normal; flex: 1 1 5rem; }
+@media (max-width: 360px) { #topbar:has(.net-badge.en-ligne) { gap: .3rem; } #topbar:has(.net-badge.en-ligne) #btn-back:not([hidden]) ~ #title { font-size: min(1.05rem, 5.2vw); letter-spacing: 0; } #btn-back.top-btn { padding: 0 .6rem; } }
